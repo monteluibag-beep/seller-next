@@ -101,16 +101,16 @@ function generateCatalogHtml(
 
       const productCards = chunk.map(p => `
         <div style="background:#fff;border-radius:6px;border:1px solid #e5e7eb;overflow:hidden;display:flex;flex-direction:column;height:100%;">
-          <div style="flex-shrink:0;height:135px;background:#fafafa;display:flex;align-items:center;justify-content:center;padding:6px;border-bottom:1px solid #efefef;">
+          <div style="flex-shrink:0;height:135px;background:#fafafa;display:flex;align-items:center;justify-content:center;padding:6px;border-bottom:1px solid #efefef;position:relative;">
             ${p.photo
               ? `<img src="${esc(photoCache[p.photo] || p.photo)}" alt="${esc(p.name)}" style="max-width:100%;max-height:123px;object-fit:contain;display:block;">`
               : `<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#d1d5db" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>`
             }
+            ${showCode && p.code ? `<div style="position:absolute;top:5px;right:5px;font-size:8px;color:#9ca3af;font-family:monospace;background:rgba(255,255,255,.9);padding:1px 5px;border-radius:4px;border:1px solid #e5e7eb;max-width:76px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(p.code)}</div>` : ''}
           </div>
           <div style="flex:1;min-height:0;padding:7px 9px;display:flex;flex-direction:column;justify-content:space-between;background:#fff;">
             <div style="overflow:hidden;">
               <div style="font-size:10.5px;font-weight:700;color:#111;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">${esc(p.name)}</div>
-              ${showCode && p.code ? `<div style="font-size:9px;color:#9ca3af;font-family:monospace;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(p.code)}</div>` : ''}
             </div>
             ${showPrice && getBasePrice(p) > 0 ? `<div style="margin-top:4px;">${fmtPrice(p)}</div>` : ''}
           </div>
