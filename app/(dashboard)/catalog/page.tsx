@@ -109,7 +109,7 @@ function generateCatalogHtml(
             ${showCode && p.code ? `<div style="position:absolute;top:5px;right:5px;font-size:8px;color:#9ca3af;font-family:monospace;background:rgba(255,255,255,.9);padding:1px 5px;border-radius:4px;border:1px solid #e5e7eb;max-width:76px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(p.code)}</div>` : ''}
           </div>
           <div style="flex:1;min-height:0;padding:7px 9px;display:flex;flex-direction:column;justify-content:space-between;background:#fff;">
-            <div style="overflow:hidden;">
+            <div style="min-height:2.7em;overflow:hidden;">
               <div style="font-size:10.5px;font-weight:700;color:#111;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">${esc(p.name)}</div>
             </div>
             ${showPrice && getBasePrice(p) > 0 ? `<div style="margin-top:4px;">${fmtPrice(p)}</div>` : ''}
