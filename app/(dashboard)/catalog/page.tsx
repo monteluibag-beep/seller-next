@@ -9,7 +9,8 @@ import { useRates } from '@/hooks/useRates';
 import { useAuth } from '@/hooks/useAuth';
 
 type Currency = 'TRY' | 'USD' | 'EUR';
-type PriceMode = 'list' | 'discount100' | 'cost';
+type PriceMode = 'list' | 'discountQty' | 'cost';
+const DISCOUNT_QTY_OPTIONS = [50, 100, 200, 500, 1000];
 
 const DISCOUNTS = [
   { qty: 1000, rate: 55 }, { qty: 500, rate: 50 }, { qty: 200, rate: 40 },
@@ -39,12 +40,13 @@ function generateCatalogHtml(
   showCode: boolean,
   currency: Currency,
   priceMode: PriceMode,
+  discountQty: number,
   rates: { USD: number; EUR: number },
   photoCache: Record<string, string> = {},
 ): string {
   const currSymbol = currency === 'TRY' ? '₺' : currency === 'USD' ? '$' : '€';
   const rate = currency === 'TRY' ? 1 : rates[currency];
-  const discountRate100 = getDiscount(100); // 35
+  const discRate = getDiscount(discountQty);
 
   function getBasePrice(p: Product): number {
     if (priceMode === 'cost') return p.cost || 0;
@@ -53,7 +55,7 @@ function generateCatalogHtml(
 
   function getEffectivePrice(p: Product): number {
     const base = getBasePrice(p);
-    if (priceMode === 'discount100') return base * (1 - discountRate100 / 100);
+    if (priceMode === 'discountQty') return base * (1 - discRate / 100);
     return base;
   }
 
@@ -63,13 +65,13 @@ function generateCatalogHtml(
     const eff = effTry / rate;
     const discAmt = (listTry - effTry) / rate;
 
-    if (priceMode === 'discount100') {
+    if (priceMode === 'discountQty') {
       const list = listTry / rate;
       return `
         <div style="font-size:9.5px;color:#9ca3af;text-decoration:line-through;white-space:nowrap;">${currSymbol}${list.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
-        <div style="font-size:11px;font-weight:800;color:#E85D04;white-space:nowrap;">${currSymbol}${eff.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} <span style="font-size:9px;background:#dcfce7;color:#16a34a;padding:1px 5px;border-radius:4px;font-weight:700;">-%${discountRate100}</span></div>
-        <div style="font-size:9px;color:#6b7280;white-space:nowrap;">100 ad. toplam: ${currSymbol}${(eff * 100).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
-        <div style="font-size:9px;color:#16a34a;white-space:nowrap;">Tasarruf: ${currSymbol}${(discAmt * 100).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+        <div style="font-size:11px;font-weight:800;color:#E85D04;white-space:nowrap;">${currSymbol}${eff.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} <span style="font-size:9px;background:#dcfce7;color:#16a34a;padding:1px 5px;border-radius:4px;font-weight:700;">-%${discRate}</span></div>
+        <div style="font-size:9px;color:#6b7280;white-space:nowrap;">${discountQty} ad. toplam: ${currSymbol}${(eff * discountQty).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+        <div style="font-size:9px;color:#16a34a;white-space:nowrap;">Tasarruf: ${currSymbol}${(discAmt * discountQty).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
       `;
     }
     if (priceMode === 'cost') {
@@ -119,7 +121,7 @@ function generateCatalogHtml(
         <div class="page cat-page">
           <div style="height:68px;flex-shrink:0;padding:0 36px;border-bottom:3px solid #E85D04;display:flex;align-items:center;justify-content:space-between;box-sizing:border-box;">
             <div>
-              <div style="font-size:9px;font-weight:700;color:#E85D04;text-transform:uppercase;letter-spacing:2px;margin-bottom:3px;">Ürün Kataloğu${priceMode === 'discount100' ? ' · 100 Adet Fiyatı' : priceMode === 'cost' ? ' · Özel Fiyat' : ''}</div>
+              <div style="font-size:9px;font-weight:700;color:#E85D04;text-transform:uppercase;letter-spacing:2px;margin-bottom:3px;">Ürün Kataloğu${priceMode === 'discountQty' ? ` · ${discountQty} Adet Fiyatı` : priceMode === 'cost' ? ' · Özel Fiyat' : ''}</div>
               <div style="font-size:17px;font-weight:900;color:#111;line-height:1;">${esc(cat)}${chunks.length > 1 ? ` <span style="font-size:11px;font-weight:500;color:#9ca3af;">(${chunkIdx+1}/${chunks.length})</span>` : ''}</div>
             </div>
             <div style="display:flex;align-items:center;gap:12px;">
@@ -255,6 +257,7 @@ export default function CatalogPage() {
   const [generating, setGenerating] = useState(false);
   const [currency, setCurrency] = useState<Currency>('TRY');
   const [priceMode, setPriceMode] = useState<PriceMode>('list');
+  const [discountQty, setDiscountQty] = useState<number>(100);
   const { rates } = useRates();
 
   useEffect(() => {
@@ -374,7 +377,7 @@ export default function CatalogPage() {
         } catch {}
       }));
 
-      const html = generateCatalogHtml(orderedCats, filteredByCat, firm, showPrice, showCode, currency, priceMode, rates, photoCache);
+      const html = generateCatalogHtml(orderedCats, filteredByCat, firm, showPrice, showCode, currency, priceMode, discountQty, rates, photoCache);
       const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const w = window.open(url, '_blank', 'width=1000,height=800');
@@ -396,13 +399,7 @@ export default function CatalogPage() {
     return s + (selCount || catProds.length);
   }, 0);
 
-  const discountRate100 = getDiscount(100);
-
-  const priceModeOptions: { value: PriceMode; label: string; desc: string; adminOnly?: boolean }[] = [
-    { value: 'list', label: 'Liste Fiyatı', desc: 'Perakende satış fiyatı' },
-    { value: 'discount100', label: `100 Adet (-%${discountRate100})`, desc: `İskonto uygulanmış birim fiyat` },
-    ...(role === 'admin' ? [{ value: 'cost' as PriceMode, label: 'Özel Fiyat', desc: 'Maliyet fiyatı (sadece admin)', adminOnly: true }] : []),
-  ];
+  const activeDiscRate = getDiscount(discountQty);
 
   return (
     <>
@@ -527,27 +524,68 @@ export default function CatalogPage() {
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                       <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-2)' }}>Fiyat Türü</div>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                        {priceModeOptions.map(opt => (
-                          <button key={opt.value} onClick={() => setPriceMode(opt.value)} style={{
+                        {/* Liste fiyatı */}
+                        <button onClick={() => setPriceMode('list')} style={{
+                          padding: '8px 12px', borderRadius: 8, fontSize: 12, fontWeight: 600,
+                          border: priceMode === 'list' ? '2px solid var(--or)' : '1px solid var(--border)',
+                          background: priceMode === 'list' ? 'var(--or-tint)' : 'var(--surface-2)',
+                          color: priceMode === 'list' ? 'var(--or)' : 'var(--text-2)',
+                          cursor: 'pointer', textAlign: 'left',
+                        }}>
+                          <div>Liste Fiyatı</div>
+                          <div style={{ fontSize: 10, color: 'var(--text-3)', marginTop: 2, fontWeight: 400 }}>Perakende satış fiyatı</div>
+                        </button>
+
+                        {/* İskonto kademesi */}
+                        <button onClick={() => setPriceMode('discountQty')} style={{
+                          padding: '8px 12px', borderRadius: 8, fontSize: 12, fontWeight: 600,
+                          border: priceMode === 'discountQty' ? '2px solid #16a34a' : '1px solid var(--border)',
+                          background: priceMode === 'discountQty' ? 'rgba(22,163,74,.08)' : 'var(--surface-2)',
+                          color: priceMode === 'discountQty' ? '#16a34a' : 'var(--text-2)',
+                          cursor: 'pointer', textAlign: 'left',
+                        }}>
+                          <div>Adet İskontosu {priceMode === 'discountQty' && <span style={{ fontSize: 10, background: 'rgba(22,163,74,.15)', color: '#16a34a', padding: '1px 6px', borderRadius: 4, marginLeft: 4 }}>-%{activeDiscRate}</span>}</div>
+                          <div style={{ fontSize: 10, color: 'var(--text-3)', marginTop: 2, fontWeight: 400 }}>İskonto kademesinden birim fiyat hesapla</div>
+                        </button>
+
+                        {priceMode === 'discountQty' && (
+                          <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', paddingLeft: 4 }}>
+                            {DISCOUNT_QTY_OPTIONS.map(n => {
+                              const r = getDiscount(n);
+                              const active = discountQty === n;
+                              return (
+                                <button key={n} onClick={() => setDiscountQty(n)} style={{
+                                  padding: '5px 10px', borderRadius: 7, fontSize: 12, fontWeight: 700,
+                                  border: active ? '2px solid #16a34a' : '1px solid var(--border)',
+                                  background: active ? 'rgba(22,163,74,.12)' : 'var(--surface-2)',
+                                  color: active ? '#16a34a' : 'var(--text-2)',
+                                  cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1,
+                                }}>
+                                  <span>{n} ad.</span>
+                                  <span style={{ fontSize: 10, fontWeight: 600, color: active ? '#16a34a' : 'var(--text-3)' }}>-%{r}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+
+                        {/* Admin: özel fiyat */}
+                        {role === 'admin' && (
+                          <button onClick={() => setPriceMode('cost')} style={{
                             padding: '8px 12px', borderRadius: 8, fontSize: 12, fontWeight: 600,
-                            border: priceMode === opt.value ? '2px solid var(--or)' : '1px solid var(--border)',
-                            background: priceMode === opt.value ? 'var(--or-tint)' : 'var(--surface-2)',
-                            color: priceMode === opt.value ? 'var(--or)' : 'var(--text-2)',
+                            border: priceMode === 'cost' ? '2px solid #7c3aed' : '1px solid var(--border)',
+                            background: priceMode === 'cost' ? 'rgba(124,58,237,.08)' : 'var(--surface-2)',
+                            color: priceMode === 'cost' ? '#7c3aed' : 'var(--text-2)',
                             cursor: 'pointer', textAlign: 'left',
                           }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                              {opt.adminOnly && <span style={{ fontSize: 10, background: 'rgba(124,58,237,.15)', color: '#7c3aed', padding: '1px 6px', borderRadius: 4, fontWeight: 700 }}>ADMİN</span>}
-                              {opt.label}
+                              <span style={{ fontSize: 10, background: 'rgba(124,58,237,.15)', color: '#7c3aed', padding: '1px 6px', borderRadius: 4, fontWeight: 700 }}>ADMİN</span>
+                              Özel Fiyat
                             </div>
-                            <div style={{ fontSize: 10, color: 'var(--text-3)', marginTop: 2, fontWeight: 400 }}>{opt.desc}</div>
+                            <div style={{ fontSize: 10, color: 'var(--text-3)', marginTop: 2, fontWeight: 400 }}>Maliyet fiyatı gösterilir</div>
                           </button>
-                        ))}
+                        )}
                       </div>
-                      {priceMode === 'discount100' && (
-                        <div style={{ fontSize: 11, background: 'rgba(22,163,74,.08)', color: '#16a34a', padding: '6px 10px', borderRadius: 6, border: '1px solid rgba(22,163,74,.2)' }}>
-                          Katalogda üstü çizili liste fiyatı + -%{discountRate100} iskonto + 100 ad. toplam + tasarruf tutarı gösterilir.
-                        </div>
-                      )}
                     </div>
 
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -593,8 +631,8 @@ export default function CatalogPage() {
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
                   <span style={{ color: 'var(--text-3)' }}>Fiyat türü</span>
-                  <span style={{ fontWeight: 700, color: priceMode === 'discount100' ? '#16a34a' : priceMode === 'cost' ? '#7c3aed' : 'var(--text-1)' }}>
-                    {priceMode === 'list' ? 'Liste' : priceMode === 'discount100' ? `-%${discountRate100} İskonto` : 'Özel'}
+                  <span style={{ fontWeight: 700, color: priceMode === 'discountQty' ? '#16a34a' : priceMode === 'cost' ? '#7c3aed' : 'var(--text-1)' }}>
+                    {priceMode === 'list' ? 'Liste' : priceMode === 'discountQty' ? `${discountQty} ad. -%${activeDiscRate}` : 'Özel'}
                   </span>
                 </div>
                 {selectedCats.size > 0 && (
