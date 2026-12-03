@@ -6,8 +6,20 @@ import type { Product } from '@/types';
 import { IconBook2, IconDownload, IconCheck, IconChevronDown, IconChevronRight } from '@tabler/icons-react';
 import type { FirmInfo } from '@/lib/offerPdf';
 import { useRates } from '@/hooks/useRates';
+import { useAuth } from '@/hooks/useAuth';
 
 type Currency = 'TRY' | 'USD' | 'EUR';
+type PriceMode = 'list' | 'discount100' | 'cost';
+
+const DISCOUNTS = [
+  { qty: 1000, rate: 55 }, { qty: 500, rate: 50 }, { qty: 200, rate: 40 },
+  { qty: 100, rate: 35 }, { qty: 50, rate: 30 }, { qty: 40, rate: 25 },
+  { qty: 30, rate: 22 }, { qty: 20, rate: 18 }, { qty: 10, rate: 15 },
+];
+
+function getDiscount(qty: number): number {
+  return DISCOUNTS.find(d => qty >= d.qty)?.rate ?? 0;
+}
 
 interface Settings {
   firmName?: string; firmAddress?: string; firmPhone?: string;
@@ -26,31 +38,52 @@ function generateCatalogHtml(
   showPrice: boolean,
   showCode: boolean,
   currency: Currency,
-  qty: number,
+  priceMode: PriceMode,
   rates: { USD: number; EUR: number },
   photoCache: Record<string, string> = {},
 ): string {
   const currSymbol = currency === 'TRY' ? '₺' : currency === 'USD' ? '$' : '€';
   const rate = currency === 'TRY' ? 1 : rates[currency];
+  const discountRate100 = getDiscount(100); // 35
 
-  function fmtPrice(tryPrice: number): string {
-    const converted = tryPrice / rate;
-    const total = converted * qty;
-    if (qty > 1) {
-      return `${currSymbol}${converted.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} · ${qty} adet: ${currSymbol}${total.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  function getBasePrice(p: Product): number {
+    if (priceMode === 'cost') return p.cost || 0;
+    return p.list || 0;
+  }
+
+  function getEffectivePrice(p: Product): number {
+    const base = getBasePrice(p);
+    if (priceMode === 'discount100') return base * (1 - discountRate100 / 100);
+    return base;
+  }
+
+  function fmtPrice(p: Product): string {
+    const listTry = p.list || 0;
+    const effTry = getEffectivePrice(p);
+    const eff = effTry / rate;
+    const discAmt = (listTry - effTry) / rate;
+
+    if (priceMode === 'discount100') {
+      const list = listTry / rate;
+      return `
+        <div style="font-size:9.5px;color:#9ca3af;text-decoration:line-through;white-space:nowrap;">${currSymbol}${list.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+        <div style="font-size:11px;font-weight:800;color:#E85D04;white-space:nowrap;">${currSymbol}${eff.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} <span style="font-size:9px;background:#dcfce7;color:#16a34a;padding:1px 5px;border-radius:4px;font-weight:700;">-%${discountRate100}</span></div>
+        <div style="font-size:9px;color:#6b7280;white-space:nowrap;">100 ad. toplam: ${currSymbol}${(eff * 100).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+        <div style="font-size:9px;color:#16a34a;white-space:nowrap;">Tasarruf: ${currSymbol}${(discAmt * 100).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+      `;
     }
-    return `${currSymbol}${converted.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    if (priceMode === 'cost') {
+      return `<div style="font-size:11px;font-weight:800;color:#7c3aed;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${currSymbol}${eff.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} <span style="font-size:9px;color:#9ca3af;">(Maliyet)</span></div>`;
+    }
+    return `<div style="font-size:11px;font-weight:800;color:#E85D04;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${currSymbol}${eff.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>`;
   }
 
   const logoHtml = firm.logoDataUrl
     ? `<img src="${firm.logoDataUrl}" alt="${esc(firm.name)}" style="height:48px;object-fit:contain;">`
     : `<div style="font-size:22px;font-weight:900;color:#E85D04;letter-spacing:-1px;">${esc(firm.name)}</div>`;
 
-  const totalPages = 1 + selectedCats.length; // kapak + kategori sayfaları
+  const PRODUCTS_PER_PAGE = 12;
 
-  const PRODUCTS_PER_PAGE = 12; // 3 sütun × 4 satır
-
-  // Her kategori için sayfa(lar) üret — 9'dan fazla ürün varsa birden fazla sayfa
   let globalPageNum = 0;
   const categoryPages = selectedCats.flatMap((cat) => {
     const prods = productsByCat[cat] || [];
@@ -63,36 +96,30 @@ function generateCatalogHtml(
       globalPageNum++;
       const pageNum = globalPageNum;
       const isFirstChunk = chunkIdx === 0;
-      const catLabel = chunks.length > 1 ? `${esc(cat)} (${chunkIdx + 1}/${chunks.length})` : esc(cat);
 
       const productCards = chunk.map(p => `
         <div style="background:#fff;border-radius:6px;border:1px solid #e5e7eb;overflow:hidden;display:flex;flex-direction:column;height:100%;">
-          <!-- Fotoğraf: sabit 135px -->
           <div style="flex-shrink:0;height:135px;background:#fafafa;display:flex;align-items:center;justify-content:center;padding:6px;border-bottom:1px solid #efefef;">
             ${p.photo
               ? `<img src="${esc(photoCache[p.photo] || p.photo)}" alt="${esc(p.name)}" style="max-width:100%;max-height:123px;object-fit:contain;display:block;">`
               : `<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#d1d5db" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>`
             }
           </div>
-          <!-- Metin: kalan yüksekliği doldurur -->
           <div style="flex:1;min-height:0;padding:7px 9px;display:flex;flex-direction:column;justify-content:space-between;background:#fff;">
             <div style="overflow:hidden;">
               <div style="font-size:10.5px;font-weight:700;color:#111;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">${esc(p.name)}</div>
               ${showCode && p.code ? `<div style="font-size:9px;color:#9ca3af;font-family:monospace;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(p.code)}</div>` : ''}
             </div>
-            ${showPrice && p.list ? `<div style="font-size:11px;font-weight:800;color:#E85D04;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${fmtPrice(p.list)}</div>` : ''}
+            ${showPrice && getBasePrice(p) > 0 ? `<div style="margin-top:4px;">${fmtPrice(p)}</div>` : ''}
           </div>
         </div>
       `).join('');
 
       return `
-        <!-- KATEGORİ SAYFASI: ${esc(cat)} sayfa ${chunkIdx + 1} -->
         <div class="page cat-page">
-
-          <!-- Sayfa başlığı: sabit 68px yükseklik -->
           <div style="height:68px;flex-shrink:0;padding:0 36px;border-bottom:3px solid #E85D04;display:flex;align-items:center;justify-content:space-between;box-sizing:border-box;">
             <div>
-              <div style="font-size:9px;font-weight:700;color:#E85D04;text-transform:uppercase;letter-spacing:2px;margin-bottom:3px;">Ürün Kataloğu</div>
+              <div style="font-size:9px;font-weight:700;color:#E85D04;text-transform:uppercase;letter-spacing:2px;margin-bottom:3px;">Ürün Kataloğu${priceMode === 'discount100' ? ' · 100 Adet Fiyatı' : priceMode === 'cost' ? ' · Özel Fiyat' : ''}</div>
               <div style="font-size:17px;font-weight:900;color:#111;line-height:1;">${esc(cat)}${chunks.length > 1 ? ` <span style="font-size:11px;font-weight:500;color:#9ca3af;">(${chunkIdx+1}/${chunks.length})</span>` : ''}</div>
             </div>
             <div style="display:flex;align-items:center;gap:12px;">
@@ -100,15 +127,11 @@ function generateCatalogHtml(
               ${logoHtml}
             </div>
           </div>
-
-          <!-- Ürün grid: explicit yükseklik = 277mm - 68px header - 10px üst pad - 48px alt pad -->
           <div style="padding:10px 36px 48px;box-sizing:border-box;">
             <div style="display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(4,minmax(0,1fr));gap:8px;height:calc(277mm - 126px);">
               ${productCards}
             </div>
           </div>
-
-          <!-- Alt bilgi -->
           <div style="position:absolute;bottom:0;left:0;right:0;height:40px;padding:0 36px;border-top:1px solid #e5e7eb;display:flex;justify-content:space-between;align-items:center;background:#fff;">
             <div style="font-size:10px;color:#c0bdb8;letter-spacing:.3px;">${esc(firm.name)}${firm.phone ? ' · ' + esc(firm.phone) : ''}</div>
             <div style="display:flex;align-items:center;gap:8px;">
@@ -141,10 +164,6 @@ function generateCatalogHtml(
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
-  .page-inner {
-    display: flex;
-    flex-direction: column;
-  }
   .cover-page {
     position: relative;
     height: 277mm;
@@ -167,10 +186,7 @@ function generateCatalogHtml(
 </head>
 <body>
 
-<!-- KAPAK SAYFASI -->
 <div class="page cover-page">
-
-  <!-- Arka plan çanta ikonları ızgarası -->
   <div style="position:absolute;inset:0;z-index:0;opacity:.22;display:grid;grid-template-columns:repeat(10,1fr);align-content:start;gap:0;">
     ${(() => {
       const icons = [
@@ -187,26 +203,15 @@ function generateCatalogHtml(
       return html;
     })()}
   </div>
-  <!-- Radyal gradient — arka planı soldurur, içerik okunabilir kalır -->
   <div style="position:absolute;inset:0;z-index:1;background:radial-gradient(ellipse at 50% 50%, rgba(255,255,255,.88) 20%, rgba(255,255,255,.60) 55%, rgba(255,255,255,.20) 100%);"></div>
-
   <div style="position:relative;z-index:2;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:40px 60px;box-sizing:border-box;">
-
-    ${firm.logoDataUrl
-      ? `<div style="margin-bottom:32px;"><img src="${firm.logoDataUrl}" alt="${esc(firm.name)}" style="height:56px;object-fit:contain;"></div>`
-      : ''
-    }
-
+    ${firm.logoDataUrl ? `<div style="margin-bottom:32px;"><img src="${firm.logoDataUrl}" alt="${esc(firm.name)}" style="height:56px;object-fit:contain;"></div>` : ''}
     <div style="display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:14px;">
       <div style="width:24px;height:2px;background:#E85D04;border-radius:1px;"></div>
       <span style="font-size:10px;font-weight:800;color:#E85D04;text-transform:uppercase;letter-spacing:4px;">Ürün Kataloğu</span>
       <div style="width:24px;height:2px;background:#E85D04;border-radius:1px;"></div>
     </div>
-
-    <div style="font-size:36px;font-weight:900;color:#1a1a1a;letter-spacing:-1px;line-height:1.15;max-width:560px;margin-bottom:32px;">
-      ${esc(firm.name)}
-    </div>
-
+    <div style="font-size:36px;font-weight:900;color:#1a1a1a;letter-spacing:-1px;line-height:1.15;max-width:560px;margin-bottom:32px;">${esc(firm.name)}</div>
     <div style="display:flex;gap:12px;justify-content:center;margin-bottom:28px;">
       <div style="background:#E85D04;border-radius:12px;padding:12px 24px;min-width:80px;">
         <div style="font-size:24px;font-weight:900;color:#fff;line-height:1;">${selectedCats.length}</div>
@@ -217,7 +222,6 @@ function generateCatalogHtml(
         <div style="font-size:10px;color:#999;margin-top:3px;text-transform:uppercase;letter-spacing:1px;">Ürün</div>
       </div>
     </div>
-
     <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:480px;margin-bottom:48px;">
       ${selectedCats.map(c => `
         <div style="display:flex;align-items:center;gap:6px;padding:5px 14px;border-radius:8px;background:#f5f5f5;border:1px solid #e5e5e5;font-size:11px;font-weight:600;color:#444;">
@@ -226,7 +230,6 @@ function generateCatalogHtml(
         </div>
       `).join('')}
     </div>
-
     <div style="border-top:1px solid #eee;padding-top:20px;width:100%;">
       <span style="font-size:11px;color:#aaa;font-weight:500;">${new Date().toLocaleDateString('tr-TR', { year: 'numeric', month: 'long' })}</span>
     </div>
@@ -240,6 +243,7 @@ ${categoryPages}
 }
 
 export default function CatalogPage() {
+  const { role } = useAuth();
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [settings, setSettings] = useState<Settings>({});
@@ -250,7 +254,7 @@ export default function CatalogPage() {
   const [showCode, setShowCode] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [currency, setCurrency] = useState<Currency>('TRY');
-  const [qty, setQty] = useState<number>(1);
+  const [priceMode, setPriceMode] = useState<PriceMode>('list');
   const { rates } = useRates();
 
   useEffect(() => {
@@ -274,11 +278,8 @@ export default function CatalogPage() {
     const allSelected = catProds.every(p => selectedProducts.has(p.id!));
     setSelectedProducts(prev => {
       const next = new Set(prev);
-      if (allSelected) {
-        catProds.forEach(p => next.delete(p.id!));
-      } else {
-        catProds.forEach(p => next.add(p.id!));
-      }
+      if (allSelected) catProds.forEach(p => next.delete(p.id!));
+      else catProds.forEach(p => next.add(p.id!));
       return next;
     });
     setSelectedCats(prev => {
@@ -325,7 +326,6 @@ export default function CatalogPage() {
     if (selectedCats.size === 0) return;
     setGenerating(true);
     try {
-      // Logo yükle
       let logoDataUrl: string | undefined;
       if (settings.logoUrl) {
         try {
@@ -351,14 +351,13 @@ export default function CatalogPage() {
       };
 
       const orderedCats = cats.filter(c => selectedCats.has(c));
-      // Seçili ürünleri filtrele — kategori tamamsa tümü, kısmensa sadece seçililer
       const filteredByCat: Record<string, Product[]> = {};
       orderedCats.forEach(c => {
         const catProds = productsByCat[c] || [];
         const allSelected = catProds.every(p => selectedProducts.has(p.id!));
         filteredByCat[c] = allSelected ? catProds : catProds.filter(p => selectedProducts.has(p.id!));
       });
-      // Tüm ürün fotoğraflarını base64'e çevir (blob URL'de CORS hatası olmasın)
+
       const photoCache: Record<string, string> = {};
       const allPhotoUrls = [...new Set(
         orderedCats.flatMap(c => (filteredByCat[c] || []).map(p => p.photo).filter((u): u is string => !!u))
@@ -375,13 +374,11 @@ export default function CatalogPage() {
         } catch {}
       }));
 
-      const html = generateCatalogHtml(orderedCats, filteredByCat, firm, showPrice, showCode, currency, qty, rates, photoCache);
+      const html = generateCatalogHtml(orderedCats, filteredByCat, firm, showPrice, showCode, currency, priceMode, rates, photoCache);
       const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const w = window.open(url, '_blank', 'width=1000,height=800');
-      if (w) {
-        w.addEventListener('load', () => setTimeout(() => w.print(), 500));
-      }
+      if (w) w.addEventListener('load', () => setTimeout(() => w.print(), 500));
       setTimeout(() => URL.revokeObjectURL(url), 10000);
     } finally {
       setGenerating(false);
@@ -399,6 +396,14 @@ export default function CatalogPage() {
     return s + (selCount || catProds.length);
   }, 0);
 
+  const discountRate100 = getDiscount(100);
+
+  const priceModeOptions: { value: PriceMode; label: string; desc: string; adminOnly?: boolean }[] = [
+    { value: 'list', label: 'Liste Fiyatı', desc: 'Perakende satış fiyatı' },
+    { value: 'discount100', label: `100 Adet (-%${discountRate100})`, desc: `İskonto uygulanmış birim fiyat` },
+    ...(role === 'admin' ? [{ value: 'cost' as PriceMode, label: 'Özel Fiyat', desc: 'Maliyet fiyatı (sadece admin)', adminOnly: true }] : []),
+  ];
+
   return (
     <>
       <div className="topbar">
@@ -406,11 +411,7 @@ export default function CatalogPage() {
           <div className="page-title">Katalog</div>
           <div className="page-sub">Kategorilere göre PDF katalog oluştur</div>
         </div>
-        <button
-          className="btn btn-primary"
-          onClick={generateCatalog}
-          disabled={selectedCats.size === 0 || generating}
-        >
+        <button className="btn btn-primary" onClick={generateCatalog} disabled={selectedCats.size === 0 || generating}>
           <IconDownload size={16} />
           {generating ? 'Oluşturuluyor...' : `Katalog Oluştur (${selectedCats.size} kategori)`}
         </button>
@@ -437,60 +438,43 @@ export default function CatalogPage() {
                 const expanded = expandedCats.has(cat);
                 return (
                   <div key={cat}>
-                    {/* Kategori satırı */}
                     <div style={{
                       display: 'flex', alignItems: 'center', gap: 10,
                       padding: '9px 16px', cursor: 'pointer',
                       background: allSel ? 'var(--or-tint)' : partSel ? 'var(--surface-2)' : 'transparent',
                       borderLeft: allSel ? '3px solid var(--or)' : partSel ? '3px solid var(--or)' : '3px solid transparent',
                     }}>
-                      {/* Checkbox */}
-                      <div
-                        onClick={() => toggleCat(cat)}
-                        style={{
-                          width: 18, height: 18, borderRadius: 4, flexShrink: 0, cursor: 'pointer',
-                          border: allSel ? 'none' : partSel ? '2px solid var(--or)' : '1.5px solid var(--border-2)',
-                          background: allSel ? 'var(--or)' : 'transparent',
-                          display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        }}
-                      >
+                      <div onClick={() => toggleCat(cat)} style={{
+                        width: 18, height: 18, borderRadius: 4, flexShrink: 0, cursor: 'pointer',
+                        border: allSel ? 'none' : partSel ? '2px solid var(--or)' : '1.5px solid var(--border-2)',
+                        background: allSel ? 'var(--or)' : 'transparent',
+                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      }}>
                         {allSel && <IconCheck size={11} color="#fff" />}
                         {partSel && <div style={{ width: 8, height: 2, background: 'var(--or)', borderRadius: 1 }} />}
                       </div>
-                      {/* İsim */}
-                      <span
-                        onClick={() => toggleCat(cat)}
-                        style={{ flex: 1, fontSize: 13, fontWeight: 600, color: 'var(--text-1)', cursor: 'pointer' }}
-                      >{cat}</span>
-                      {/* Sayaç */}
+                      <span onClick={() => toggleCat(cat)} style={{ flex: 1, fontSize: 13, fontWeight: 600, color: 'var(--text-1)', cursor: 'pointer' }}>{cat}</span>
                       <span style={{ fontSize: 11, color: selCount > 0 ? 'var(--or)' : 'var(--text-3)', fontWeight: 600, minWidth: 28, textAlign: 'right' }}>
                         {selCount > 0 ? `${selCount}/${catProds.length}` : catProds.length}
                       </span>
-                      {/* Expand */}
                       <div onClick={() => toggleExpand(cat)} style={{ color: 'var(--text-3)', cursor: 'pointer', padding: '0 2px' }}>
                         {expanded ? <IconChevronDown size={15} /> : <IconChevronRight size={15} />}
                       </div>
                     </div>
 
-                    {/* Ürün listesi */}
                     {expanded && (
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))', gap: 8, padding: '8px 16px 12px' }}>
                         {catProds.map(p => {
                           const pSel = selectedProducts.has(p.id!);
                           return (
-                            <div
-                              key={p.id}
-                              onClick={() => toggleProduct(cat, p.id!)}
-                              style={{
-                                display: 'flex', flexDirection: 'column', cursor: 'pointer',
-                                borderRadius: 10, overflow: 'hidden',
-                                border: pSel ? '2px solid var(--or)' : '1.5px solid var(--border)',
-                                background: pSel ? 'var(--or-tint)' : 'var(--surface-2)',
-                                transition: 'border-color .12s, background .12s',
-                                position: 'relative',
-                              }}
-                            >
-                              {/* Checkbox köşe */}
+                            <div key={p.id} onClick={() => toggleProduct(cat, p.id!)} style={{
+                              display: 'flex', flexDirection: 'column', cursor: 'pointer',
+                              borderRadius: 10, overflow: 'hidden',
+                              border: pSel ? '2px solid var(--or)' : '1.5px solid var(--border)',
+                              background: pSel ? 'var(--or-tint)' : 'var(--surface-2)',
+                              transition: 'border-color .12s, background .12s',
+                              position: 'relative',
+                            }}>
                               <div style={{
                                 position: 'absolute', top: 6, right: 6,
                                 width: 18, height: 18, borderRadius: 5, zIndex: 1,
@@ -501,7 +485,6 @@ export default function CatalogPage() {
                               }}>
                                 {pSel && <IconCheck size={11} color="#fff" />}
                               </div>
-                              {/* Resim */}
                               <div style={{ height: 90, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--surface)', padding: 6 }}>
                                 {p.photo
                                   ? <img src={p.photo} alt={p.name} style={{ maxHeight: 78, maxWidth: '100%', objectFit: 'contain', borderRadius: 4 }} />
@@ -510,7 +493,6 @@ export default function CatalogPage() {
                                     </div>
                                 }
                               </div>
-                              {/* İsim */}
                               <div style={{ padding: '6px 8px 8px', borderTop: '1px solid var(--border)' }}>
                                 <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-1)', lineHeight: 1.3, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{p.name}</div>
                                 {p.code && <div style={{ fontSize: 10, color: 'var(--text-3)', fontFamily: 'monospace', marginTop: 2 }}>{p.code}</div>}
@@ -536,12 +518,38 @@ export default function CatalogPage() {
                     style={{ width: 16, height: 16, accentColor: 'var(--or)', cursor: 'pointer' }} />
                   <div>
                     <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-1)' }}>Fiyat göster</div>
-                    <div style={{ fontSize: 11, color: 'var(--text-3)' }}>Liste fiyatı ürün kartında görünür</div>
+                    <div style={{ fontSize: 11, color: 'var(--text-3)' }}>Ürün kartında fiyat görünsün</div>
                   </div>
                 </label>
 
                 {showPrice && (
                   <>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-2)' }}>Fiyat Türü</div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                        {priceModeOptions.map(opt => (
+                          <button key={opt.value} onClick={() => setPriceMode(opt.value)} style={{
+                            padding: '8px 12px', borderRadius: 8, fontSize: 12, fontWeight: 600,
+                            border: priceMode === opt.value ? '2px solid var(--or)' : '1px solid var(--border)',
+                            background: priceMode === opt.value ? 'var(--or-tint)' : 'var(--surface-2)',
+                            color: priceMode === opt.value ? 'var(--or)' : 'var(--text-2)',
+                            cursor: 'pointer', textAlign: 'left',
+                          }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                              {opt.adminOnly && <span style={{ fontSize: 10, background: 'rgba(124,58,237,.15)', color: '#7c3aed', padding: '1px 6px', borderRadius: 4, fontWeight: 700 }}>ADMİN</span>}
+                              {opt.label}
+                            </div>
+                            <div style={{ fontSize: 10, color: 'var(--text-3)', marginTop: 2, fontWeight: 400 }}>{opt.desc}</div>
+                          </button>
+                        ))}
+                      </div>
+                      {priceMode === 'discount100' && (
+                        <div style={{ fontSize: 11, background: 'rgba(22,163,74,.08)', color: '#16a34a', padding: '6px 10px', borderRadius: 6, border: '1px solid rgba(22,163,74,.2)' }}>
+                          Katalogda üstü çizili liste fiyatı + -%{discountRate100} iskonto + 100 ad. toplam + tasarruf tutarı gösterilir.
+                        </div>
+                      )}
+                    </div>
+
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                       <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-2)' }}>Para Birimi</div>
                       <div style={{ display: 'flex', gap: 6 }}>
@@ -558,25 +566,9 @@ export default function CatalogPage() {
                         ))}
                       </div>
                     </div>
-
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                      <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-2)' }}>Adet Fiyatı</div>
-                      <div style={{ display: 'flex', gap: 6 }}>
-                        {[1, 100].map(n => (
-                          <button key={n} onClick={() => setQty(n)} style={{
-                            flex: 1, padding: '6px 0', borderRadius: 8, fontSize: 12, fontWeight: 700,
-                            border: qty === n ? '2px solid var(--or)' : '1px solid var(--border)',
-                            background: qty === n ? 'var(--or-tint)' : 'var(--surface-2)',
-                            color: qty === n ? 'var(--or)' : 'var(--text-2)',
-                            cursor: 'pointer',
-                          }}>
-                            {n === 1 ? 'Liste Fiyatı' : '100 Adet Fiyatı'}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
                   </>
                 )}
+
                 <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}>
                   <input type="checkbox" checked={showCode} onChange={e => setShowCode(e.target.checked)}
                     style={{ width: 16, height: 16, accentColor: 'var(--or)', cursor: 'pointer' }} />
@@ -598,6 +590,12 @@ export default function CatalogPage() {
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
                   <span style={{ color: 'var(--text-3)' }}>Seçili ürün</span>
                   <span style={{ fontWeight: 700 }}>{totalProducts}</span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
+                  <span style={{ color: 'var(--text-3)' }}>Fiyat türü</span>
+                  <span style={{ fontWeight: 700, color: priceMode === 'discount100' ? '#16a34a' : priceMode === 'cost' ? '#7c3aed' : 'var(--text-1)' }}>
+                    {priceMode === 'list' ? 'Liste' : priceMode === 'discount100' ? `-%${discountRate100} İskonto` : 'Özel'}
+                  </span>
                 </div>
                 {selectedCats.size > 0 && (
                   <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px solid var(--border)' }}>
