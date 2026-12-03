@@ -112,17 +112,9 @@ function PriceModal({ products, onClose, role, initialProduct }: { products: Pro
   const discRate = selected ? getDiscountRate(qtyNum, tiers) : 0;
   const unitPrice = selected ? Number(selected.list) * (1 - discRate / 100) : 0;
 
-  // Özel fiyat: costUsd × adet bazlı marj (admin için)
+  // Özel fiyat: costUsd × 1.25 (imalat maliyeti + %25 kâr marjı)
   const isAdmin = role === 'admin';
-  const OZEL_TIERS = [
-    { qty: 500, margin: 1.10 },
-    { qty: 200, margin: 1.15 },
-    { qty: 100, margin: 1.20 },
-    { qty:  30, margin: 1.25 },
-    { qty:  10, margin: 1.30 },
-    { qty:   1, margin: 1.40 },
-  ];
-  const ozelMargin = OZEL_TIERS.find(t => qtyNum >= t.qty)?.margin ?? 1.40;
+  const ozelMargin = 1.25;
   const ozelUnitUsd = selected?.costUsd ? selected.costUsd * ozelMargin : null;
   const ozelUnitTry = ozelUnitUsd ? ozelUnitUsd * rates.USD : null;
   const ozelUnitEur = ozelUnitUsd ? ozelUnitUsd * rates.USD / rates.EUR : null;
