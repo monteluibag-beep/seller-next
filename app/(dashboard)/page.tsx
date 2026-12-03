@@ -112,9 +112,18 @@ function PriceModal({ products, onClose, role, initialProduct }: { products: Pro
   const discRate = selected ? getDiscountRate(qtyNum, tiers) : 0;
   const unitPrice = selected ? Number(selected.list) * (1 - discRate / 100) : 0;
 
-  // Özel fiyat: costUsd * 1.25 (admin için)
+  // Özel fiyat: costUsd × adet bazlı marj (admin için)
   const isAdmin = role === 'admin';
-  const ozelUnitUsd = selected?.costUsd ? selected.costUsd * 1.25 : null;
+  const OZEL_TIERS = [
+    { qty: 500, margin: 1.10 },
+    { qty: 200, margin: 1.15 },
+    { qty: 100, margin: 1.20 },
+    { qty:  30, margin: 1.25 },
+    { qty:  10, margin: 1.30 },
+    { qty:   1, margin: 1.40 },
+  ];
+  const ozelMargin = OZEL_TIERS.find(t => qtyNum >= t.qty)?.margin ?? 1.40;
+  const ozelUnitUsd = selected?.costUsd ? selected.costUsd * ozelMargin : null;
   const ozelUnitTry = ozelUnitUsd ? ozelUnitUsd * rates.USD : null;
   const ozelUnitEur = ozelUnitUsd ? ozelUnitUsd * rates.USD / rates.EUR : null;
   const ozelTotalUsd = ozelUnitUsd ? ozelUnitUsd * qtyNum : null;
@@ -369,7 +378,7 @@ function PriceModal({ products, onClose, role, initialProduct }: { products: Pro
               }}>
                 <div>
                   <div style={{ fontSize: 11, fontWeight: 700, color: '#E85D04', textTransform: 'uppercase', letterSpacing: .5, marginBottom: 2 }}>Özel Fiyat</div>
-                  <div style={{ fontSize: 11, color: 'var(--text-3)' }}>İmalat maliyeti × 1,25</div>
+                  <div style={{ fontSize: 11, color: 'var(--text-3)' }}>İmalat maliyeti × {ozelMargin.toFixed(2).replace('.', ',')}</div>
                 </div>
                 <div style={{ textAlign: 'right' }}>
                   <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--text-1)' }}>
