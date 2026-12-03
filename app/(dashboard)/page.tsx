@@ -112,9 +112,9 @@ function PriceModal({ products, onClose, role, initialProduct }: { products: Pro
   const discRate = selected ? getDiscountRate(qtyNum, tiers) : 0;
   const unitPrice = selected ? Number(selected.list) * (1 - discRate / 100) : 0;
 
-  // Özel fiyat: costUsd × 1.25 (imalat maliyeti + %25 kâr marjı)
+  // Özel fiyat: 1-199 arası sabit x1.25, 200-499 x1.15, 500+ x1.10
   const isAdmin = role === 'admin';
-  const ozelMargin = 1.25;
+  const ozelMargin = qtyNum >= 500 ? 1.10 : qtyNum >= 200 ? 1.15 : 1.25;
   const ozelUnitUsd = selected?.costUsd ? selected.costUsd * ozelMargin : null;
   const ozelUnitTry = ozelUnitUsd ? ozelUnitUsd * rates.USD : null;
   const ozelUnitEur = ozelUnitUsd ? ozelUnitUsd * rates.USD / rates.EUR : null;
