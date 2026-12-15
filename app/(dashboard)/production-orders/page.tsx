@@ -320,18 +320,19 @@ export default function ProductionOrdersPage() {
               <div style={{ marginBottom: 14 }}>
                 {/* KDV seçici */}
                 <div style={{ marginBottom: 10 }}>
-                  <div style={{ fontSize: 10, color: 'var(--text-3)', marginBottom: 6, textTransform: 'uppercase', letterSpacing: .5 }}>KDV Oranı (opsiyonel)</div>
-                  <div style={{ display: 'flex', gap: 6 }}>
-                    {([null, 1, 10, 20] as (number | null)[]).map(r => (
-                      <button key={String(r)} onClick={() => setKdvRate(kdvRate === r ? null : r)}
-                        style={{ padding: '4px 14px', borderRadius: 20, border: '1px solid', cursor: 'pointer', fontSize: 12, fontWeight: 700,
-                          borderColor: kdvRate === r && r !== null ? '#6366f1' : 'var(--border)',
-                          background: kdvRate === r && r !== null ? '#6366f120' : 'var(--surface-2)',
-                          color: kdvRate === r && r !== null ? '#6366f1' : 'var(--text-2)' }}>
-                        {r === null ? '— Yok' : `%${r}`}
-                      </button>
-                    ))}
-                  </div>
+                  <div style={{ fontSize: 10, color: 'var(--text-3)', marginBottom: 6, textTransform: 'uppercase', letterSpacing: .5 }}>KDV Oranı</div>
+                  <select
+                    className="form-input"
+                    value={kdvRate === null ? '' : String(kdvRate)}
+                    onChange={e => setKdvRate(e.target.value === '' ? null : Number(e.target.value))}
+                    style={{ fontSize: 13 }}
+                  >
+                    <option value="">— Seçiniz —</option>
+                    <option value="0">%0 KDV</option>
+                    <option value="1">%1 KDV</option>
+                    <option value="10">%10 KDV</option>
+                    <option value="20">%20 KDV</option>
+                  </select>
                 </div>
                 {kdvRate !== null && (
                   <div style={{ display: 'flex', gap: 10, marginBottom: 8 }}>
