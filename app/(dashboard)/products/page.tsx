@@ -1023,7 +1023,7 @@ function ProductsPageInner() {
                         <div style={{ display: 'flex', gap: 6 }} onClick={e => e.stopPropagation()}>
                           <button className="btn btn-secondary btn-sm" onClick={() => openEdit(p)} title="Düzenle"><IconEdit size={13} /></button>
                           <button className="btn btn-secondary btn-sm" onClick={() => openCopy(p)} title="Kopyala" style={{ color: 'var(--or)' }}><IconCopy size={13} /></button>
-                          <button className="btn btn-sm" style={{ background: 'rgba(248,113,113,.1)', color: '#F87171' }} onClick={() => remove(p.id!)} title="Sil"><IconTrash size={13} /></button>
+                          {role === 'admin' && <button className="btn btn-sm" style={{ background: 'rgba(248,113,113,.1)', color: '#F87171' }} onClick={() => remove(p.id!)} title="Sil"><IconTrash size={13} /></button>}
                         </div>
                       </td>
                     </tr>
@@ -1080,7 +1080,7 @@ function ProductsPageInner() {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 5, flexShrink: 0 }}>
                   <button className="btn btn-secondary btn-sm" onClick={() => openEdit(p)}><IconEdit size={13} /></button>
                   <button className="btn btn-secondary btn-sm" onClick={() => openCopy(p)} style={{ color: 'var(--or)' }}><IconCopy size={13} /></button>
-                  <button className="btn btn-sm" style={{ background: 'rgba(248,113,113,.1)', color: '#F87171' }} onClick={() => remove(p.id!)}><IconTrash size={13} /></button>
+                  {role === 'admin' && <button className="btn btn-sm" style={{ background: 'rgba(248,113,113,.1)', color: '#F87171' }} onClick={() => remove(p.id!)}><IconTrash size={13} /></button>}
                 </div>
               </div>
             ))}
@@ -1809,10 +1809,12 @@ function ProductsPageInner() {
                 <button className="btn btn-secondary" style={{ flex: 1, color: 'var(--or)' }} onClick={() => { setDetailProduct(null); openCopy(p); }}>
                   <IconCopy size={15} /> Kopyala
                 </button>
-                <button className="btn btn-sm" style={{ background: 'rgba(248,113,113,.1)', color: '#F87171', padding: '0 16px' }}
-                  onClick={() => { setDetailProduct(null); remove(p.id!); }}>
-                  <IconTrash size={15} />
-                </button>
+                {role === 'admin' && (
+                  <button className="btn btn-sm" style={{ background: 'rgba(248,113,113,.1)', color: '#F87171', padding: '0 16px' }}
+                    onClick={() => { setDetailProduct(null); remove(p.id!); }}>
+                    <IconTrash size={15} />
+                  </button>
+                )}
               </div>
 
             </div>

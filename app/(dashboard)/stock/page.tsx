@@ -32,7 +32,7 @@ interface ImportRow {
 function StockPageInner() {
   const searchParams = useSearchParams();
   const router = useRouter();
-  const { role } = useAuth();
+  const { role, user } = useAuth();
 
   const [moves, setMoves] = useState<StockMove[]>([]);
 
@@ -123,6 +123,7 @@ function StockPageInner() {
         type: form.type,
         qty: form.qty,
         note: form.note,
+        by: user?.displayName || user?.email || 'Bilinmiyor',
         date: serverTimestamp(),
       });
       const delta = form.type === 'in' ? form.qty : -form.qty;
@@ -161,6 +162,7 @@ function StockPageInner() {
         type,
         qty: Math.abs(delta),
         note: 'Manuel stok düzeltme',
+        by: user?.displayName || user?.email || 'Bilinmiyor',
         date: serverTimestamp(),
       });
       await updateDoc(doc(db, 'products', p.id!), { stock: editingStockVal });
@@ -382,6 +384,7 @@ function StockPageInner() {
           type,
           qty: Math.abs(row.delta!),
           note: 'Excel toplu güncelleme',
+          by: user?.displayName || user?.email || 'Bilinmiyor',
           date: serverTimestamp(),
         });
       }
@@ -537,6 +540,7 @@ function StockPageInner() {
                     <th>Ürün</th>
                     <th>Adet</th>
                     <th>Not</th>
+                    <th>Yapan</th>
                     <th>Tarih</th>
                   </tr>
                 </thead>
@@ -554,6 +558,7 @@ function StockPageInner() {
                         {m.type === 'in' ? '+' : '-'}{m.qty}
                       </td>
                       <td style={{ color: '#888' }}>{m.note || '—'}</td>
+                      <td style={{ color: '#888', fontSize: 12 }}>{(m as StockMove & { by?: string }).by || '—'}</td>
                       <td style={{ color: '#888', fontSize: 12 }}>{formatDate(m.date)}</td>
                     </tr>
                   ))}

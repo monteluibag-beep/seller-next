@@ -4,7 +4,7 @@ import { usePathname } from 'next/navigation';
 import { useState } from 'react';
 import {
   IconLayoutDashboard, IconPackage,
-  IconFileText, IconReceipt, IconDots, IconClipboardList
+  IconFileText, IconReceipt, IconDots, IconClipboardList, IconTruckDelivery
 } from '@tabler/icons-react';
 import Drawer from './Drawer';
 import { useAuth } from '@/hooks/useAuth';
@@ -14,6 +14,7 @@ const ALL_ITEMS = [
   { href: '/products', label: 'Ürünler', icon: IconPackage, roles: ['admin', 'sales', 'mudur'] },
   { href: '/offers', label: 'Teklifler', icon: IconFileText, roles: ['admin', 'sales', 'mudur'] },
   { href: '/sales', label: 'Satışlar', icon: IconReceipt, roles: ['admin', 'sales', 'mudur'] },
+  { href: '/production-orders', label: 'Üretim', icon: IconTruckDelivery, roles: ['admin', 'mudur', 'sales', 'atolye'] },
   { href: '/fason', label: 'Fason', icon: IconClipboardList, roles: ['atolye'] },
 ];
 

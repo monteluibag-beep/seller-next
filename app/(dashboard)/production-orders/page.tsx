@@ -1,0 +1,429 @@
+'use client';
+import { useState, useEffect } from 'react';
+import {
+  collection, getDocs, addDoc, updateDoc, doc, serverTimestamp, orderBy, query,
+} from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import { useAuth } from '@/hooks/useAuth';
+import type { Product, ProductionOrder, ProductionOrderStatus, ProductionOrderItem } from '@/types';
+import {
+  IconPlus, IconX, IconCheck, IconChevronRight, IconSearch, IconPackage,
+} from '@tabler/icons-react';
+
+const STATUS_STEPS: { key: ProductionOrderStatus; label: string; color: string }[] = [
+  { key: 'new',        label: 'Sipariş Alındı',   color: '#6366f1' },
+  { key: 'confirmed',  label: 'Onaylandı',         color: '#E85D04' },
+  { key: 'production', label: 'Üretimde',          color: '#f59e0b' },
+  { key: 'quality',    label: 'Kalite Kontrol',    color: '#8b5cf6' },
+  { key: 'ready',      label: 'Hazır',             color: '#16a34a' },
+  { key: 'shipped',    label: 'Teslim Edildi',     color: '#0ea5e9' },
+];
+
+function statusIdx(s: ProductionOrderStatus) {
+  return STATUS_STEPS.findIndex(x => x.key === s);
+}
+
+function statusMeta(s: ProductionOrderStatus) {
+  return STATUS_STEPS.find(x => x.key === s)!;
+}
+
+function nextStatus(s: ProductionOrderStatus): ProductionOrderStatus | null {
+  const idx = statusIdx(s);
+  return idx < STATUS_STEPS.length - 1 ? STATUS_STEPS[idx + 1].key : null;
+}
+
+function formatDate(ts: unknown): string {
+  if (!ts) return '—';
+  const d = (ts as { toDate?: () => Date }).toDate?.() ?? new Date(ts as string);
+  return d.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+function genOrderNo(): string {
+  const now = new Date();
+  return `ÜS-${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}-${String(now.getHours()).padStart(2,'0')}${String(now.getMinutes()).padStart(2,'0')}`;
+}
+
+export default function ProductionOrdersPage() {
+  const { user, role } = useAuth();
+  const [orders, setOrders] = useState<ProductionOrder[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [open, setOpen] = useState(false);
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  // Form state
+  const [customer, setCustomer] = useState('');
+  const [note, setNote] = useState('');
+  const [paidAmount, setPaidAmount] = useState('');
+  const [items, setItems] = useState<{ productId: string; productName: string; qty: number; printCost: number }[]>([]);
+  const [productSearch, setProductSearch] = useState('');
+
+  useEffect(() => {
+    Promise.all([
+      getDocs(query(collection(db, 'production_orders'), orderBy('createdAt', 'desc'))),
+      getDocs(collection(db, 'products')),
+    ]).then(([ordSnap, prodSnap]) => {
+      setOrders(ordSnap.docs.map(d => ({ id: d.id, ...d.data() } as ProductionOrder)));
+      setProducts(prodSnap.docs.map(d => ({ id: d.id, ...d.data() } as Product)));
+    }).finally(() => setLoading(false));
+  }, []);
+
+  function resetForm() {
+    setCustomer(''); setNote(''); setPaidAmount(''); setItems([]); setProductSearch('');
+  }
+
+  const productMatches = products.filter(p =>
+    productSearch.length > 1 && (
+      p.name.toLowerCase().includes(productSearch.toLowerCase()) ||
+      (p.code || '').toLowerCase().includes(productSearch.toLowerCase())
+    )
+  ).slice(0, 6);
+
+  function addItem(p: Product) {
+    if (items.find(i => i.productId === p.id)) return;
+    setItems(prev => [...prev, { productId: p.id!, productName: p.name, qty: 1, printCost: 0 }]);
+    setProductSearch('');
+  }
+
+  function removeItem(productId: string) {
+    setItems(prev => prev.filter(i => i.productId !== productId));
+  }
+
+  function updateItem(productId: string, field: 'qty' | 'printCost', val: number) {
+    setItems(prev => prev.map(i => i.productId === productId ? { ...i, [field]: val } : i));
+  }
+
+  const totalAmount = items.reduce((s, i) => {
+    const p = products.find(x => x.id === i.productId);
+    return s + (p?.list || 0) * i.qty + i.printCost;
+  }, 0);
+
+  async function save() {
+    if (!customer.trim() || items.length === 0) return;
+    setSaving(true);
+    try {
+      const orderItems: ProductionOrderItem[] = items.map(i => ({
+        productId: i.productId,
+        productName: i.productName,
+        qty: i.qty,
+        printCost: i.printCost || undefined,
+      }));
+      const ref = await addDoc(collection(db, 'production_orders'), {
+        orderNo: genOrderNo(),
+        customer: customer.trim(),
+        items: orderItems,
+        totalAmount,
+        paidAmount: parseFloat(paidAmount) || 0,
+        status: 'new' as ProductionOrderStatus,
+        note: note.trim() || null,
+        createdBy: user?.displayName || user?.email || 'Bilinmiyor',
+        createdAt: serverTimestamp(),
+      });
+      const snap = await getDocs(query(collection(db, 'production_orders'), orderBy('createdAt', 'desc')));
+      setOrders(snap.docs.map(d => ({ id: d.id, ...d.data() } as ProductionOrder)));
+      setOpen(false);
+      resetForm();
+      setDetailId(ref.id);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function advanceStatus(order: ProductionOrder) {
+    const next = nextStatus(order.status);
+    if (!next) return;
+    const tsField: Record<string, string> = {
+      confirmed: 'confirmedAt', production: 'productionAt',
+      quality: 'qualityAt', ready: 'readyAt', shipped: 'shippedAt',
+    };
+    await updateDoc(doc(db, 'production_orders', order.id!), {
+      status: next,
+      ...(tsField[next] ? { [tsField[next]]: serverTimestamp() } : {}),
+    });
+    setOrders(prev => prev.map(o => o.id === order.id ? { ...o, status: next } : o));
+  }
+
+  const detailOrder = orders.find(o => o.id === detailId);
+
+  if (loading) return <div style={{ padding: 40, textAlign: 'center', color: 'var(--text-3)' }}>Yükleniyor...</div>;
+
+  const canAdvance = role === 'admin' || role === 'mudur';
+
+  return (
+    <>
+      <div className="topbar">
+        <div>
+          <div className="page-title">Üretim Siparişleri</div>
+          <div className="page-sub">{orders.length} sipariş</div>
+        </div>
+        {(role === 'admin' || role === 'mudur' || role === 'sales') && (
+          <button className="btn btn-primary" onClick={() => { resetForm(); setOpen(true); }}>
+            <IconPlus size={16} /> Yeni Sipariş
+          </button>
+        )}
+      </div>
+
+      <div className="page-content">
+        {orders.length === 0 ? (
+          <div className="card" style={{ padding: 48, textAlign: 'center', color: 'var(--text-3)' }}>
+            <IconPackage size={40} style={{ opacity: .3, marginBottom: 12 }} />
+            <div>Henüz üretim siparişi yok</div>
+          </div>
+        ) : (
+          <div className="card">
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Sipariş No</th>
+                    <th>Müşteri</th>
+                    <th>Ürünler</th>
+                    <th>Tutar</th>
+                    <th>Ödenen</th>
+                    <th>Durum</th>
+                    <th>Tarih</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {orders.map(o => {
+                    const meta = statusMeta(o.status);
+                    return (
+                      <tr key={o.id} style={{ cursor: 'pointer' }} onClick={() => setDetailId(o.id!)}>
+                        <td style={{ fontWeight: 700, fontFamily: 'monospace', fontSize: 12 }}>{o.orderNo}</td>
+                        <td style={{ fontWeight: 600 }}>{o.customer}</td>
+                        <td style={{ color: 'var(--text-3)', fontSize: 12 }}>{o.items.map(i => `${i.qty}× ${i.productName}`).join(', ')}</td>
+                        <td style={{ fontWeight: 700 }}>₺{o.totalAmount.toLocaleString('tr-TR')}</td>
+                        <td style={{ color: o.paidAmount >= o.totalAmount ? '#16a34a' : '#f59e0b', fontWeight: 600 }}>
+                          ₺{o.paidAmount.toLocaleString('tr-TR')}
+                        </td>
+                        <td>
+                          <span style={{ background: meta.color + '22', color: meta.color, padding: '2px 10px', borderRadius: 20, fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap' }}>
+                            {meta.label}
+                          </span>
+                        </td>
+                        <td style={{ fontSize: 12, color: 'var(--text-3)' }}>{formatDate(o.createdAt)}</td>
+                        <td><IconChevronRight size={15} color="var(--text-3)" /></td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Mobile cards */}
+            <div className="mob-card-list" style={{ padding: '4px 0' }}>
+              {orders.map(o => {
+                const meta = statusMeta(o.status);
+                return (
+                  <div key={o.id} onClick={() => setDetailId(o.id!)} style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', cursor: 'pointer' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6 }}>
+                      <div>
+                        <div style={{ fontWeight: 700, fontSize: 14 }}>{o.customer}</div>
+                        <div style={{ fontSize: 11, color: 'var(--text-3)', fontFamily: 'monospace' }}>{o.orderNo}</div>
+                      </div>
+                      <span style={{ background: meta.color + '22', color: meta.color, padding: '3px 10px', borderRadius: 20, fontSize: 11, fontWeight: 700 }}>{meta.label}</span>
+                    </div>
+                    <div style={{ fontSize: 12, color: 'var(--text-3)' }}>{o.items.map(i => `${i.qty}× ${i.productName}`).join(', ')}</div>
+                    <div style={{ display: 'flex', gap: 12, marginTop: 6, fontSize: 13 }}>
+                      <span>Toplam: <strong>₺{o.totalAmount.toLocaleString('tr-TR')}</strong></span>
+                      <span style={{ color: o.paidAmount >= o.totalAmount ? '#16a34a' : '#f59e0b' }}>Ödenen: <strong>₺{o.paidAmount.toLocaleString('tr-TR')}</strong></span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Yeni sipariş modalı */}
+      {open && (
+        <div className="modal-overlay">
+          <div className="modal-box" style={{ maxWidth: 620 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+              <h3 style={{ fontSize: 16, fontWeight: 700 }}>Yeni Üretim Siparişi</h3>
+              <button onClick={() => setOpen(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#aaa' }}><IconX size={20} /></button>
+            </div>
+
+            <div className="form-row-2" style={{ marginBottom: 12 }}>
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label className="form-label">Müşteri Adı *</label>
+                <input className="form-input" value={customer} onChange={e => setCustomer(e.target.value)} placeholder="Müşteri adı" />
+              </div>
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label className="form-label">Ödenen Tutar (₺)</label>
+                <input className="form-input" type="number" min={0} value={paidAmount} onChange={e => setPaidAmount(e.target.value)} placeholder="0" />
+              </div>
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Not</label>
+              <input className="form-input" value={note} onChange={e => setNote(e.target.value)} placeholder="Opsiyonel not" />
+            </div>
+
+            {/* Ürün ara & ekle */}
+            <div className="form-group" style={{ marginBottom: 8, position: 'relative' }}>
+              <label className="form-label">Ürün Ekle</label>
+              <div style={{ position: 'relative' }}>
+                <IconSearch size={15} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-3)' }} />
+                <input className="form-input" value={productSearch} onChange={e => setProductSearch(e.target.value)}
+                  placeholder="Ürün adı veya kod" style={{ paddingLeft: 32 }} />
+              </div>
+              {productMatches.length > 0 && (
+                <div style={{ position: 'absolute', zIndex: 50, left: 0, right: 0, top: '100%', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 8, boxShadow: '0 4px 16px rgba(0,0,0,.12)', overflow: 'hidden' }}>
+                  {productMatches.map(p => (
+                    <div key={p.id} onClick={() => addItem(p)} style={{ padding: '9px 14px', cursor: 'pointer', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', fontSize: 13 }}
+                      onMouseEnter={e => (e.currentTarget.style.background = 'var(--surface-2)')}
+                      onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}>
+                      <span style={{ fontWeight: 600 }}>{p.name}</span>
+                      <span style={{ color: 'var(--text-3)' }}>₺{p.list?.toLocaleString('tr-TR')}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Eklenen ürünler */}
+            {items.length > 0 && (
+              <div style={{ marginBottom: 16, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {items.map(item => {
+                  const p = products.find(x => x.id === item.productId);
+                  return (
+                    <div key={item.productId} style={{ background: 'var(--surface-2)', borderRadius: 8, padding: '10px 12px', border: '1px solid var(--border)' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                        <span style={{ fontWeight: 600, fontSize: 13 }}>{item.productName}</span>
+                        <button onClick={() => removeItem(item.productId)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#F87171' }}><IconX size={14} /></button>
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                        <div>
+                          <div style={{ fontSize: 10, color: 'var(--text-3)', marginBottom: 3 }}>ADET</div>
+                          <input type="number" min={1} value={item.qty} onChange={e => updateItem(item.productId, 'qty', parseInt(e.target.value) || 1)}
+                            className="form-input" style={{ padding: '5px 10px', fontSize: 13 }} />
+                        </div>
+                        <div>
+                          <div style={{ fontSize: 10, color: 'var(--text-3)', marginBottom: 3 }}>BASKI ÜCRETİ (₺)</div>
+                          <input type="number" min={0} value={item.printCost || ''} onChange={e => updateItem(item.productId, 'printCost', parseFloat(e.target.value) || 0)}
+                            className="form-input" placeholder="0" style={{ padding: '5px 10px', fontSize: 13 }} />
+                        </div>
+                      </div>
+                      {p && (
+                        <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 6 }}>
+                          Liste: ₺{p.list?.toLocaleString('tr-TR')} × {item.qty} = ₺{((p.list || 0) * item.qty + item.printCost).toLocaleString('tr-TR')}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {items.length > 0 && (
+              <div style={{ background: 'var(--or-tint)', border: '1px solid rgba(232,93,4,.2)', borderRadius: 8, padding: '10px 14px', marginBottom: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ fontSize: 13, color: 'var(--text-2)' }}>Toplam Tutar</span>
+                <span style={{ fontSize: 18, fontWeight: 800, color: 'var(--or)' }}>₺{totalAmount.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</span>
+              </div>
+            )}
+
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+              <button className="btn btn-secondary" onClick={() => { setOpen(false); resetForm(); }}>İptal</button>
+              <button className="btn btn-primary" onClick={save} disabled={saving || !customer.trim() || items.length === 0}>
+                {saving ? 'Kaydediliyor...' : 'Siparişi Oluştur'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Detay / Durum modalı */}
+      {detailOrder && (
+        <div className="modal-overlay" onClick={e => e.target === e.currentTarget && setDetailId(null)}>
+          <div className="modal-box" style={{ maxWidth: 560 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+              <div>
+                <div style={{ fontWeight: 800, fontSize: 15 }}>{detailOrder.customer}</div>
+                <div style={{ fontSize: 11, color: 'var(--text-3)', fontFamily: 'monospace' }}>{detailOrder.orderNo}</div>
+              </div>
+              <button onClick={() => setDetailId(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#aaa' }}><IconX size={20} /></button>
+            </div>
+
+            {/* Kargo tracking — durum adımları */}
+            <div style={{ marginBottom: 20 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 0, marginBottom: 12 }}>
+                {STATUS_STEPS.map((step, i) => {
+                  const done = statusIdx(detailOrder.status) >= i;
+                  const active = detailOrder.status === step.key;
+                  return (
+                    <div key={step.key} style={{ display: 'flex', alignItems: 'center', flex: i < STATUS_STEPS.length - 1 ? 1 : 'none' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, minWidth: 48 }}>
+                        <div style={{
+                          width: active ? 28 : 20, height: active ? 28 : 20,
+                          borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                          background: done ? step.color : 'var(--border)',
+                          border: active ? `3px solid ${step.color}` : 'none',
+                          transition: 'all .2s',
+                          boxShadow: active ? `0 0 0 4px ${step.color}22` : 'none',
+                        }}>
+                          {done && <IconCheck size={active ? 14 : 10} color="#fff" />}
+                        </div>
+                        <div style={{ fontSize: 9, fontWeight: active ? 700 : 500, color: done ? step.color : 'var(--text-3)', textAlign: 'center', lineHeight: 1.2, maxWidth: 52 }}>
+                          {step.label}
+                        </div>
+                      </div>
+                      {i < STATUS_STEPS.length - 1 && (
+                        <div style={{ flex: 1, height: 2, background: statusIdx(detailOrder.status) > i ? step.color : 'var(--border)', marginBottom: 20, transition: 'background .3s' }} />
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Ürünler */}
+            <div style={{ marginBottom: 16 }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: .5, marginBottom: 8 }}>Ürünler</div>
+              {detailOrder.items.map((item, i) => (
+                <div key={i} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--border)', fontSize: 13 }}>
+                  <span>{item.qty}× {item.productName}</span>
+                  {item.printCost ? <span style={{ color: 'var(--text-3)' }}>+₺{item.printCost.toLocaleString('tr-TR')} baskı</span> : null}
+                </div>
+              ))}
+            </div>
+
+            {/* Tutar */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, marginBottom: 8 }}>
+              <span style={{ color: 'var(--text-2)' }}>Toplam</span>
+              <strong>₺{detailOrder.totalAmount.toLocaleString('tr-TR')}</strong>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, marginBottom: 16 }}>
+              <span style={{ color: 'var(--text-2)' }}>Ödenen</span>
+              <strong style={{ color: detailOrder.paidAmount >= detailOrder.totalAmount ? '#16a34a' : '#f59e0b' }}>
+                ₺{detailOrder.paidAmount.toLocaleString('tr-TR')}
+              </strong>
+            </div>
+
+            {detailOrder.note && (
+              <div style={{ background: 'var(--surface-2)', borderRadius: 8, padding: '8px 12px', fontSize: 13, color: 'var(--text-2)', marginBottom: 16 }}>
+                {detailOrder.note}
+              </div>
+            )}
+
+            <div style={{ fontSize: 11, color: 'var(--text-3)', marginBottom: 16 }}>
+              Oluşturan: {detailOrder.createdBy} · {formatDate(detailOrder.createdAt)}
+            </div>
+
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+              <button className="btn btn-secondary" onClick={() => setDetailId(null)}>Kapat</button>
+              {canAdvance && nextStatus(detailOrder.status) && (
+                <button className="btn btn-primary" onClick={() => advanceStatus(detailOrder)}>
+                  → {statusMeta(nextStatus(detailOrder.status)!).label}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

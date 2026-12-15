@@ -50,7 +50,36 @@ export interface StockMove {
   type: 'in' | 'out';
   qty: number;
   note: string;
+  by?: string;
   date: unknown;
+}
+
+export type ProductionOrderStatus = 'new' | 'confirmed' | 'production' | 'quality' | 'ready' | 'shipped';
+
+export interface ProductionOrderItem {
+  productId: string;
+  productName: string;
+  qty: number;
+  printCost?: number;
+}
+
+export interface ProductionOrder {
+  id?: string;
+  orderNo: string;
+  customer: string;
+  items: ProductionOrderItem[];
+  totalAmount: number;
+  paidAmount: number;
+  status: ProductionOrderStatus;
+  note?: string;
+  createdBy: string;
+  createdAt: unknown;
+  confirmedAt?: unknown;
+  productionAt?: unknown;
+  qualityAt?: unknown;
+  readyAt?: unknown;
+  shippedAt?: unknown;
+  assignedTo?: string;
 }
 
 export interface OfferItem {
