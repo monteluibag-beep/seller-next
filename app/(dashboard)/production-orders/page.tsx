@@ -1,13 +1,13 @@
 'use client';
 import { useState, useEffect } from 'react';
 import {
-  collection, getDocs, addDoc, updateDoc, doc, serverTimestamp, orderBy, query, getDoc,
+  collection, getDocs, addDoc, updateDoc, doc, serverTimestamp, orderBy, query, getDoc, deleteDoc,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/hooks/useAuth';
 import type { Product, ProductionOrder, ProductionOrderStatus, ProductionOrderItem, MainSettings } from '@/types';
 import {
-  IconPlus, IconX, IconCheck, IconChevronRight, IconSearch, IconPackage, IconAlertTriangle,
+  IconPlus, IconX, IconCheck, IconChevronRight, IconSearch, IconPackage, IconAlertTriangle, IconTrash,
 } from '@tabler/icons-react';
 
 const STATUS_STEPS: { key: ProductionOrderStatus; label: string; color: string }[] = [
@@ -52,6 +52,9 @@ export default function ProductionOrdersPage() {
   const [open, setOpen] = useState(false);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [canDelete, setCanDelete] = useState(false);
+  const [deleteConfirm, setDeleteConfirm] = useState<ProductionOrder | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   // Form state
   const [customer, setCustomer] = useState('');
@@ -73,6 +76,13 @@ export default function ProductionOrdersPage() {
       setProducts(prodSnap.docs.map(d => ({ id: d.id, ...d.data() } as Product)));
       if (settSnap.exists()) setSettings(settSnap.data() as MainSettings);
     }).finally(() => setLoading(false));
+    // Yetki kontrolü
+    getDoc(doc(db, 'settings', 'permissions')).then(snap => {
+      if (!snap.exists()) { setCanDelete(role === 'admin'); return; }
+      const data = snap.data() as Record<string, string[]>;
+      const rolePerms: string[] = data[role || ''] || [];
+      setCanDelete(rolePerms.includes('production-order-delete'));
+    }).catch(() => setCanDelete(role === 'admin'));
   }, []);
 
   function resetForm() {
@@ -229,7 +239,14 @@ export default function ProductionOrdersPage() {
                             <div style={{ fontSize: 11, color: 'var(--text-3)' }}>{o.firmName}</div>
                           )}
                         </td>
-                        <td style={{ color: 'var(--text-3)', fontSize: 12 }}>{o.items.map(i => `${i.qty}× ${i.productName}`).join(', ')}</td>
+                        <td style={{ color: 'var(--text-3)', fontSize: 12 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                            {o.items[0]?.photo && (
+                              <img src={o.items[0].photo} alt="" style={{ width: 28, height: 28, borderRadius: 4, objectFit: 'cover', border: '1px solid var(--border)', flexShrink: 0 }} />
+                            )}
+                            <span>{o.items.map(i => `${i.qty}× ${i.productName}`).join(', ')}</span>
+                          </div>
+                        </td>
                         <td style={{ fontWeight: 700 }}>₺{sale.toLocaleString('tr-TR')}</td>
                         <td style={{ color: '#16a34a', fontWeight: 600 }}>₺{o.paidAmount.toLocaleString('tr-TR')}</td>
                         <td style={{ color: rem > 0 ? '#f59e0b' : '#16a34a', fontWeight: 600 }}>
@@ -241,7 +258,20 @@ export default function ProductionOrdersPage() {
                           </span>
                         </td>
                         <td style={{ fontSize: 12, color: 'var(--text-3)' }}>{formatDate(o.createdAt)}</td>
-                        <td><IconChevronRight size={15} color="var(--text-3)" /></td>
+                        <td>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                            {canDelete && (
+                              <button
+                                onClick={e => { e.stopPropagation(); setDeleteConfirm(o); }}
+                                style={{ background: 'rgba(239,68,68,.1)', border: 'none', borderRadius: 6, padding: '4px 6px', cursor: 'pointer', color: '#DC2626', display: 'flex' }}
+                                title="Siparişi Sil"
+                              >
+                                <IconTrash size={13} />
+                              </button>
+                            )}
+                            <IconChevronRight size={15} color="var(--text-3)" />
+                          </div>
+                        </td>
                       </tr>
                     );
                   })}
@@ -563,13 +593,60 @@ export default function ProductionOrdersPage() {
               Oluşturan: {detailOrder.createdBy} · {formatDate(detailOrder.createdAt)}
             </div>
 
-            <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
-              <button className="btn btn-secondary" onClick={() => setDetailId(null)}>Kapat</button>
-              {canAdvance && nextStatus(detailOrder.status) && (
-                <button className="btn btn-primary" onClick={() => advanceStatus(detailOrder)}>
-                  → {statusMeta(nextStatus(detailOrder.status)!).label}
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'space-between', alignItems: 'center' }}>
+              {canDelete ? (
+                <button
+                  onClick={() => setDeleteConfirm(detailOrder)}
+                  style={{ background: 'rgba(239,68,68,.1)', border: 'none', borderRadius: 8, padding: '7px 14px', cursor: 'pointer', color: '#DC2626', fontWeight: 600, fontSize: 13, display: 'flex', alignItems: 'center', gap: 6 }}
+                >
+                  <IconTrash size={14} /> Sil
                 </button>
-              )}
+              ) : <span />}
+              <div style={{ display: 'flex', gap: 10 }}>
+                <button className="btn btn-secondary" onClick={() => setDetailId(null)}>Kapat</button>
+                {canAdvance && nextStatus(detailOrder.status) && (
+                  <button className="btn btn-primary" onClick={() => advanceStatus(detailOrder)}>
+                    → {statusMeta(nextStatus(detailOrder.status)!).label}
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Silme onay modalı */}
+      {deleteConfirm && (
+        <div className="modal-overlay">
+          <div className="modal-box" style={{ maxWidth: 400 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+              <h3 style={{ fontSize: 16, fontWeight: 700, color: '#DC2626' }}>Siparişi Sil</h3>
+              <button onClick={() => setDeleteConfirm(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#aaa' }}><IconX size={20} /></button>
+            </div>
+            <div style={{ fontSize: 14, marginBottom: 20, color: 'var(--text-2)' }}>
+              <strong style={{ color: 'var(--text-1)' }}>{deleteConfirm.orderNo}</strong> numaralı siparişi silmek istediğinize emin misiniz?<br />
+              <span style={{ fontSize: 13, color: '#DC2626', marginTop: 8, display: 'block' }}>Bu işlem geri alınamaz.</span>
+            </div>
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+              <button className="btn btn-secondary" onClick={() => setDeleteConfirm(null)} disabled={deleting}>İptal</button>
+              <button
+                disabled={deleting}
+                onClick={async () => {
+                  if (!deleteConfirm.id) return;
+                  setDeleting(true);
+                  try {
+                    await deleteDoc(doc(db, 'production_orders', deleteConfirm.id));
+                    setOrders(prev => prev.filter(o => o.id !== deleteConfirm.id));
+                    if (detailId === deleteConfirm.id) setDetailId(null);
+                    setDeleteConfirm(null);
+                  } finally {
+                    setDeleting(false);
+                  }
+                }}
+                style={{ background: '#DC2626', color: '#fff', border: 'none', borderRadius: 8, padding: '8px 18px', fontWeight: 600, fontSize: 14, cursor: deleting ? 'not-allowed' : 'pointer', opacity: deleting ? .6 : 1 }}
+              >
+                {deleting ? 'Siliniyor...' : 'Evet, Sil'}
+              </button>
             </div>
           </div>
         </div>
