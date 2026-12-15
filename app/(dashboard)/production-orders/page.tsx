@@ -215,11 +215,16 @@ export default function ProductionOrdersPage() {
                     const meta = statusMeta(o.status);
                     const sale = o.saleAmount || o.totalAmount;
                     const rem = sale - o.paidAmount;
+                    const minPrep = sale * prepRate / 100;
+                    const prepWarn = statusIdx(o.status) >= statusIdx('production') && sale > 0 && o.paidAmount < minPrep;
                     return (
-                      <tr key={o.id} style={{ cursor: 'pointer' }} onClick={() => setDetailId(o.id!)}>
+                      <tr key={o.id} style={{ cursor: 'pointer', background: prepWarn ? 'rgba(220,38,38,.04)' : undefined }} onClick={() => setDetailId(o.id!)}>
                         <td style={{ fontWeight: 700, fontFamily: 'monospace', fontSize: 12 }}>{o.orderNo}</td>
                         <td>
-                          <div style={{ fontWeight: 600 }}>{o.customer}</div>
+                          <div style={{ fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}>
+                            {o.customer}
+                            {prepWarn && <IconAlertTriangle size={14} color="#DC2626" title="Ön ödeme alınmadan üretime girdi" />}
+                          </div>
                           {o.firmName && (
                             <div style={{ fontSize: 11, color: 'var(--text-3)' }}>{o.firmName}</div>
                           )}
@@ -250,11 +255,16 @@ export default function ProductionOrdersPage() {
                 const meta = statusMeta(o.status);
                 const sale = o.saleAmount || o.totalAmount;
                 const rem = sale - o.paidAmount;
+                const minPrep = sale * prepRate / 100;
+                const prepWarn = statusIdx(o.status) >= statusIdx('production') && sale > 0 && o.paidAmount < minPrep;
                 return (
-                  <div key={o.id} onClick={() => setDetailId(o.id!)} style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', cursor: 'pointer' }}>
+                  <div key={o.id} onClick={() => setDetailId(o.id!)} style={{ padding: '12px 16px', borderBottom: '1px solid var(--border)', cursor: 'pointer', background: prepWarn ? 'rgba(220,38,38,.04)' : undefined }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 6 }}>
                       <div>
-                        <div style={{ fontWeight: 700, fontSize: 14 }}>{o.customer}</div>
+                        <div style={{ fontWeight: 700, fontSize: 14, display: 'flex', alignItems: 'center', gap: 6 }}>
+                          {o.customer}
+                          {prepWarn && <IconAlertTriangle size={14} color="#DC2626" />}
+                        </div>
                         <div style={{ fontSize: 11, color: 'var(--text-3)', fontFamily: 'monospace' }}>{o.orderNo}</div>
                       </div>
                       <span style={{ background: meta.color + '22', color: meta.color, padding: '3px 10px', borderRadius: 20, fontSize: 11, fontWeight: 700 }}>{meta.label}</span>
@@ -455,6 +465,19 @@ export default function ProductionOrdersPage() {
               </div>
               <button onClick={() => setDetailId(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#aaa' }}><IconX size={20} /></button>
             </div>
+
+            {/* Ön ödeme uyarısı */}
+            {(() => {
+              const sale = detailOrder.saleAmount || detailOrder.totalAmount;
+              const minPrep = sale * prepRate / 100;
+              const warn = statusIdx(detailOrder.status) >= statusIdx('production') && sale > 0 && detailOrder.paidAmount < minPrep;
+              return warn ? (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'rgba(220,38,38,.08)', border: '1px solid rgba(220,38,38,.25)', borderRadius: 8, padding: '8px 12px', marginBottom: 14, fontSize: 12, color: '#DC2626', fontWeight: 600 }}>
+                  <IconAlertTriangle size={15} />
+                  Ön ödeme alınmadan üretime girdi! Beklenen minimum: ₺{minPrep.toLocaleString('tr-TR', { maximumFractionDigits: 0 })} · Alınan: ₺{detailOrder.paidAmount.toLocaleString('tr-TR')}
+                </div>
+              ) : null;
+            })()}
 
             {/* Kargo tracking — durum adımları */}
             <div style={{ marginBottom: 20 }}>
