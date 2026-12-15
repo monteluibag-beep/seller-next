@@ -5,7 +5,7 @@ import {
   doc, updateDoc, increment, deleteDoc,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { Sale, SaleItem, Product } from '@/types';
+import type { Sale, SaleItem, Product, OnlineSale, OnlinePaymentMethod } from '@/types';
 import { useAuth } from '@/hooks/useAuth';
 import { IconPlus, IconX, IconTrash, IconSearch, IconChevronDown, IconScan, IconCheck } from '@tabler/icons-react';
 import { useRates } from '@/hooks/useRates';
@@ -28,12 +28,33 @@ function getDiscount(qty: number): number {
 
 interface CartItem extends SaleItem { cost: number; listPrice: number; }
 
+const PAYMENT_LABELS: Record<OnlinePaymentMethod, string> = {
+  kapida: 'Kapıda Ödeme',
+  nakit: 'Nakit',
+  havale: 'Havale / EFT',
+};
+
 export default function SalesPage() {
   const { user, role } = useAuth();
   const { rates } = useRates();
+  const [activeTab, setActiveTab] = useState<'toptan' | 'online'>('toptan');
   const [sales, setSales] = useState<Sale[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
+  // Online satış state
+  const [onlineSales, setOnlineSales] = useState<OnlineSale[]>([]);
+  const [onlineLoading, setOnlineLoading] = useState(false);
+  const [onlineOpen, setOnlineOpen] = useState(false);
+  const [onlineSaving, setOnlineSaving] = useState(false);
+  const [onlineDetailId, setOnlineDetailId] = useState<string | null>(null);
+  const [onlBuyer, setOnlBuyer] = useState('');
+  const [onlProduct, setOnlProduct] = useState('');
+  const [onlPayment, setOnlPayment] = useState<OnlinePaymentMethod>('havale');
+  const [onlShipping, setOnlShipping] = useState('');
+  const [onlKdv, setOnlKdv] = useState<number>(20);
+  const [onlBase, setOnlBase] = useState('');
+  const [onlNote, setOnlNote] = useState('');
+  const [onlTracking, setOnlTracking] = useState('');
   const [open, setOpen] = useState(false);
   const [customer, setCustomer] = useState('');
   const [note, setNote] = useState('');
@@ -61,7 +82,50 @@ export default function SalesPage() {
   const toForeign = (tryAmt: number) => tryAmt / rate;
   const sym = CUR_SYMBOLS[currency];
 
-  useEffect(() => { load(); loadProducts(); }, []);
+  useEffect(() => { load(); loadProducts(); loadOnlineSales(); }, []);
+
+  async function loadOnlineSales() {
+    setOnlineLoading(true);
+    const snap = await getDocs(query(collection(db, 'online_sales'), orderBy('date', 'desc')));
+    setOnlineSales(snap.docs.map(d => ({ id: d.id, ...d.data() } as OnlineSale)));
+    setOnlineLoading(false);
+  }
+
+  function resetOnlineForm() {
+    setOnlBuyer(''); setOnlProduct(''); setOnlPayment('havale');
+    setOnlShipping(''); setOnlKdv(20); setOnlBase(''); setOnlNote(''); setOnlTracking('');
+  }
+
+  const onlBaseNum = parseFloat(onlBase) || 0;
+  const onlShippingNum = parseFloat(onlShipping) || 0;
+  const onlKdvAmt = onlBaseNum * onlKdv / 100;
+  const onlTotal = onlBaseNum + onlKdvAmt + onlShippingNum;
+
+  async function saveOnlineSale() {
+    if (!onlBuyer.trim() || !onlProduct.trim() || onlBaseNum <= 0) return;
+    setOnlineSaving(true);
+    try {
+      await addDoc(collection(db, 'online_sales'), {
+        buyerName: onlBuyer.trim(),
+        productName: onlProduct.trim(),
+        paymentMethod: onlPayment,
+        shippingCost: onlShippingNum,
+        kdvRate: onlKdv,
+        baseAmount: onlBaseNum,
+        kdvAmount: onlKdvAmt,
+        total: onlTotal,
+        note: onlNote.trim() || null,
+        trackingNo: onlTracking.trim() || null,
+        by: user?.displayName || user?.email?.split('@')[0] || 'admin',
+        date: serverTimestamp(),
+      });
+      await loadOnlineSales();
+      setOnlineOpen(false);
+      resetOnlineForm();
+    } finally {
+      setOnlineSaving(false);
+    }
+  }
 
   async function load() {
     setLoading(true);
@@ -543,23 +607,41 @@ export default function SalesPage() {
     }
   }
 
+  const onlineDetail = onlineSales.find(s => s.id === onlineDetailId);
+
   return (
     <>
       <div className="topbar">
         <div>
           <div className="page-title">Satışlar</div>
-          <div className="page-sub">{sales.length} satış kaydı</div>
+          <div className="page-sub">{activeTab === 'toptan' ? `${sales.length} toptan kayıt` : `${onlineSales.length} online kayıt`}</div>
         </div>
-        <button className="btn btn-primary" onClick={() => setOpen(true)}>
-          <IconPlus size={16} /> Yeni Satış
-        </button>
+        {activeTab === 'toptan'
+          ? <button className="btn btn-primary" onClick={() => setOpen(true)}><IconPlus size={16} /> Yeni Satış</button>
+          : <button className="btn btn-primary" onClick={() => { resetOnlineForm(); setOnlineOpen(true); }}><IconPlus size={16} /> Online Satış</button>
+        }
       </div>
-      <button className="mob-fab" onClick={() => setOpen(true)} aria-label="Yeni Satış">
+      <button className="mob-fab" onClick={() => activeTab === 'toptan' ? setOpen(true) : setOnlineOpen(true)} aria-label="Yeni Satış">
         <IconPlus size={22} />
       </button>
 
+      {/* Tab switcher */}
+      <div style={{ padding: '0 24px 0', display: 'flex', gap: 4, borderBottom: '1px solid var(--border)', background: 'var(--card)' }}>
+        {(['toptan', 'online'] as const).map(tab => (
+          <button key={tab} onClick={() => setActiveTab(tab)} style={{
+            padding: '12px 20px', fontSize: 14, fontWeight: 700, background: 'none', border: 'none',
+            cursor: 'pointer', borderBottom: activeTab === tab ? '2px solid var(--or)' : '2px solid transparent',
+            color: activeTab === tab ? 'var(--or)' : 'var(--text-3)',
+          }}>
+            {tab === 'toptan' ? '🏭 Toptan Satış' : '🛒 Online Satış'}
+          </button>
+        ))}
+      </div>
+
       <div className="page-content">
-        <div className="card">
+
+      {/* ── TOPTAN SATIŞ ── */}
+      {activeTab === 'toptan' && <div className="card">
           {/* Desktop table */}
           <div className="table-wrap mob-hide-table">
             {loading ? (
@@ -670,7 +752,63 @@ export default function SalesPage() {
             ))}
           </div>
           <Pagination page={salePage} total={sales.length} pageSize={SALE_PAGE_SIZE} onChange={p => { setSalePage(p); window.scrollTo(0,0); }} />
+        </div>}
+
+      {/* ── ONLİNE SATIŞ ── */}
+      {activeTab === 'online' && (
+        <div className="card">
+          {onlineLoading ? (
+            <div style={{ padding: 40, textAlign: 'center', color: 'var(--text-3)' }}>Yükleniyor...</div>
+          ) : onlineSales.length === 0 ? (
+            <div style={{ padding: 40, textAlign: 'center', color: 'var(--text-3)' }}>Henüz online satış kaydı yok</div>
+          ) : (
+            <>
+              <div className="table-wrap mob-hide-table">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Alıcı</th>
+                      <th>Ürün</th>
+                      <th>Ödeme</th>
+                      <th>KDV (%)</th>
+                      <th>Kargo</th>
+                      <th>Toplam</th>
+                      <th>Tarih</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {onlineSales.map(s => (
+                      <tr key={s.id} style={{ cursor: 'pointer' }} onClick={() => setOnlineDetailId(s.id!)}>
+                        <td style={{ fontWeight: 600 }}>{s.buyerName}</td>
+                        <td style={{ color: 'var(--text-2)' }}>{s.productName}</td>
+                        <td><span style={{ fontSize: 12, background: 'var(--surface-2)', padding: '2px 8px', borderRadius: 20 }}>{PAYMENT_LABELS[s.paymentMethod]}</span></td>
+                        <td style={{ color: 'var(--text-3)', fontSize: 12 }}>%{s.kdvRate}</td>
+                        <td style={{ color: 'var(--text-3)', fontSize: 12 }}>₺{s.shippingCost.toLocaleString('tr-TR')}</td>
+                        <td style={{ fontWeight: 700 }}>₺{s.total.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</td>
+                        <td style={{ fontSize: 12, color: 'var(--text-3)' }}>{formatDate(s.date)}</td>
+                        <td><IconChevronDown size={15} color="var(--text-3)" style={{ transform: 'rotate(-90deg)' }} /></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="mob-card-list">
+                {onlineSales.map(s => (
+                  <div key={s.id} onClick={() => setOnlineDetailId(s.id!)} style={{ padding: '14px 16px', borderBottom: '1px solid var(--border)', cursor: 'pointer' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                      <span style={{ fontWeight: 700 }}>{s.buyerName}</span>
+                      <span style={{ fontWeight: 700, color: 'var(--or)' }}>₺{s.total.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</span>
+                    </div>
+                    <div style={{ fontSize: 12, color: 'var(--text-3)' }}>{s.productName} · {PAYMENT_LABELS[s.paymentMethod]} · {formatDate(s.date)}</div>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
         </div>
+      )}
+
       </div>
 
       {/* New Sale Modal */}
@@ -1102,6 +1240,142 @@ export default function SalesPage() {
                 style={{ background: '#DC2626', color: '#fff', opacity: deleting ? 0.6 : 1 }}>
                 {deleting ? 'Siliniyor…' : 'Sil'}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* ── ONLİNE SATIŞ FORMU ── */}
+      {onlineOpen && (
+        <div className="modal-overlay">
+          <div className="modal-box" style={{ maxWidth: 560 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+              <h3 style={{ fontSize: 16, fontWeight: 700 }}>Yeni Online Satış</h3>
+              <button onClick={() => { setOnlineOpen(false); resetOnlineForm(); }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#aaa' }}><IconX size={20} /></button>
+            </div>
+
+            <div className="form-row-2" style={{ marginBottom: 12 }}>
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label className="form-label">Alıcı Adı Soyadı *</label>
+                <input className="form-input" value={onlBuyer} onChange={e => setOnlBuyer(e.target.value)} placeholder="Ad Soyad" />
+              </div>
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label className="form-label">Ürün Adı *</label>
+                <input className="form-input" value={onlProduct} onChange={e => setOnlProduct(e.target.value)} placeholder="Ürün adı" />
+              </div>
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Ödeme Yöntemi</label>
+              <div style={{ display: 'flex', gap: 8 }}>
+                {(['havale', 'nakit', 'kapida'] as OnlinePaymentMethod[]).map(m => (
+                  <button key={m} onClick={() => setOnlPayment(m)} style={{
+                    flex: 1, padding: '8px 0', borderRadius: 8, border: '1px solid', cursor: 'pointer', fontSize: 12, fontWeight: 600,
+                    borderColor: onlPayment === m ? 'var(--or)' : 'var(--border)',
+                    background: onlPayment === m ? 'rgba(232,93,4,.1)' : 'var(--surface-2)',
+                    color: onlPayment === m ? 'var(--or)' : 'var(--text-2)',
+                  }}>{PAYMENT_LABELS[m]}</button>
+                ))}
+              </div>
+            </div>
+
+            <div className="form-row-2" style={{ marginBottom: 12 }}>
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label className="form-label">Ürün Tutarı (KDV Hariç, ₺) *</label>
+                <input className="form-input" type="number" min={0} value={onlBase} onChange={e => setOnlBase(e.target.value)} placeholder="0,00" />
+              </div>
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label className="form-label">Kargo Ücreti (₺)</label>
+                <input className="form-input" type="number" min={0} value={onlShipping} onChange={e => setOnlShipping(e.target.value)} placeholder="0,00" />
+              </div>
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">KDV Oranı</label>
+              <div style={{ display: 'flex', gap: 8 }}>
+                {[1, 10, 20].map(r => (
+                  <button key={r} onClick={() => setOnlKdv(r)} style={{
+                    flex: 1, padding: '7px 0', borderRadius: 8, border: '1px solid', cursor: 'pointer', fontSize: 13, fontWeight: 700,
+                    borderColor: onlKdv === r ? '#6366f1' : 'var(--border)',
+                    background: onlKdv === r ? '#6366f115' : 'var(--surface-2)',
+                    color: onlKdv === r ? '#6366f1' : 'var(--text-2)',
+                  }}>%{r}</button>
+                ))}
+              </div>
+            </div>
+
+            {onlBaseNum > 0 && (
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8, marginBottom: 14 }}>
+                <div style={{ background: 'var(--surface-2)', borderRadius: 8, padding: '8px', textAlign: 'center' }}>
+                  <div style={{ fontSize: 10, color: 'var(--text-3)', marginBottom: 2 }}>KDV (%{onlKdv})</div>
+                  <div style={{ fontWeight: 700, fontSize: 14, color: '#6366f1' }}>₺{onlKdvAmt.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</div>
+                </div>
+                <div style={{ background: 'var(--surface-2)', borderRadius: 8, padding: '8px', textAlign: 'center' }}>
+                  <div style={{ fontSize: 10, color: 'var(--text-3)', marginBottom: 2 }}>KARGO</div>
+                  <div style={{ fontWeight: 700, fontSize: 14 }}>₺{onlShippingNum.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</div>
+                </div>
+                <div style={{ background: 'rgba(232,93,4,.08)', border: '1px solid rgba(232,93,4,.2)', borderRadius: 8, padding: '8px', textAlign: 'center' }}>
+                  <div style={{ fontSize: 10, color: 'var(--or)', marginBottom: 2 }}>GENEL TOPLAM</div>
+                  <div style={{ fontWeight: 800, fontSize: 16, color: 'var(--or)' }}>₺{onlTotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</div>
+                </div>
+              </div>
+            )}
+
+            <div className="form-row-2" style={{ marginBottom: 12 }}>
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label className="form-label">Kargo Takip No</label>
+                <input className="form-input" value={onlTracking} onChange={e => setOnlTracking(e.target.value)} placeholder="Opsiyonel" />
+              </div>
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label className="form-label">Not</label>
+                <input className="form-input" value={onlNote} onChange={e => setOnlNote(e.target.value)} placeholder="Opsiyonel" />
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+              <button className="btn btn-secondary" onClick={() => { setOnlineOpen(false); resetOnlineForm(); }}>İptal</button>
+              <button className="btn btn-primary" onClick={saveOnlineSale} disabled={onlineSaving || !onlBuyer.trim() || !onlProduct.trim() || onlBaseNum <= 0}>
+                {onlineSaving ? 'Kaydediliyor...' : 'Kaydet'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── ONLİNE SATIŞ DETAY ── */}
+      {onlineDetail && (
+        <div className="modal-overlay" onClick={e => e.target === e.currentTarget && setOnlineDetailId(null)}>
+          <div className="modal-box" style={{ maxWidth: 460 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+              <h3 style={{ fontSize: 16, fontWeight: 700 }}>{onlineDetail.buyerName}</h3>
+              <button onClick={() => setOnlineDetailId(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#aaa' }}><IconX size={20} /></button>
+            </div>
+            <div style={{ fontSize: 13, color: 'var(--text-2)', marginBottom: 16 }}>
+              <div style={{ marginBottom: 6 }}><strong>Ürün:</strong> {onlineDetail.productName}</div>
+              <div style={{ marginBottom: 6 }}><strong>Ödeme:</strong> {PAYMENT_LABELS[onlineDetail.paymentMethod]}</div>
+              {onlineDetail.trackingNo && <div style={{ marginBottom: 6 }}><strong>Kargo Takip:</strong> {onlineDetail.trackingNo}</div>}
+              {onlineDetail.note && <div style={{ marginBottom: 6 }}><strong>Not:</strong> {onlineDetail.note}</div>}
+              <div style={{ marginBottom: 6 }}><strong>Tarih:</strong> {formatDate(onlineDetail.date)}</div>
+            </div>
+            <div style={{ background: 'var(--surface-2)', borderRadius: 10, padding: '12px 14px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 6 }}>
+                <span style={{ color: 'var(--text-2)' }}>Ürün Tutarı (KDV Hariç)</span>
+                <strong>₺{onlineDetail.baseAmount.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</strong>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 6 }}>
+                <span style={{ color: 'var(--text-2)' }}>KDV (%{onlineDetail.kdvRate})</span>
+                <strong style={{ color: '#6366f1' }}>₺{onlineDetail.kdvAmount.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</strong>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 10 }}>
+                <span style={{ color: 'var(--text-2)' }}>Kargo</span>
+                <strong>₺{onlineDetail.shippingCost.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</strong>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid var(--border)', paddingTop: 10 }}>
+                <span style={{ fontWeight: 700 }}>Genel Toplam</span>
+                <strong style={{ fontSize: 18, color: 'var(--or)' }}>₺{onlineDetail.total.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</strong>
+              </div>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 16 }}>
+              <button className="btn btn-secondary" onClick={() => setOnlineDetailId(null)}>Kapat</button>
             </div>
           </div>
         </div>

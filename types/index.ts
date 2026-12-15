@@ -87,6 +87,25 @@ export interface ProductionOrder {
   assignedTo?: string;
 }
 
+export type OnlinePaymentMethod = 'kapida' | 'nakit' | 'havale';
+
+export interface OnlineSale {
+  id?: string;
+  date: unknown;
+  productName: string;
+  productId?: string;
+  buyerName: string;
+  paymentMethod: OnlinePaymentMethod;
+  shippingCost: number;
+  kdvRate: number;
+  baseAmount: number;
+  kdvAmount: number;
+  total: number;
+  note?: string;
+  by?: string;
+  trackingNo?: string;
+}
+
 export interface OfferItem {
   productId: string;
   name: string;
