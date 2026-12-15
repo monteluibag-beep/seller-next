@@ -19,6 +19,7 @@ const DEFAULT_SETTINGS: MainSettings = {
     { qty: 200, rate: 40 }, { qty: 500, rate: 50 }, { qty: 1000, rate: 55 },
   ],
   options: [],
+  prepaymentRate: 30,
 };
 
 type Tab = 'firma' | 'iskonto' | 'opsiyon';
@@ -270,6 +271,30 @@ export default function SettingsPage() {
         {/* ── OPSİYONLAR ── */}
         {tab === 'opsiyon' && (
           <div style={{ maxWidth: 560 }}>
+            {/* Ön ödeme oranı */}
+            <div className="card" style={{ marginBottom: 16 }}>
+              <div className="card-header"><div className="card-title">Üretim Siparişi Ön Ödeme</div></div>
+              <div style={{ padding: '16px 18px' }}>
+                <div style={{ fontSize: 12, color: 'var(--text-3)', marginBottom: 14 }}>
+                  Yeni üretim siparişi oluştururken önerilen minimum ön ödeme oranı. Sipariş formunda uyarı olarak gösterilir.
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <div style={{ position: 'relative', width: 120 }}>
+                    <input
+                      className="form-input"
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={settings.prepaymentRate ?? 30}
+                      onChange={e => setSettings(s => ({ ...s, prepaymentRate: parseInt(e.target.value) || 0 }))}
+                      style={{ paddingRight: 28 }}
+                    />
+                    <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-3)', fontSize: 13 }}>%</span>
+                  </div>
+                  <span style={{ fontSize: 13, color: 'var(--text-2)' }}>önerilen minimum ön ödeme oranı</span>
+                </div>
+              </div>
+            </div>
             <div className="card">
               <div className="card-header">
                 <div className="card-title">Opsiyonlar</div>

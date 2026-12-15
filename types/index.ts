@@ -60,6 +60,7 @@ export interface ProductionOrderItem {
   productId: string;
   productName: string;
   qty: number;
+  printOption?: string;
   printCost?: number;
 }
 
@@ -70,6 +71,7 @@ export interface ProductionOrder {
   items: ProductionOrderItem[];
   totalAmount: number;
   paidAmount: number;
+  saleAmount?: number;
   status: ProductionOrderStatus;
   note?: string;
   createdBy: string;
@@ -191,4 +193,5 @@ export interface MainSettings {
   invoiceInfo: string;
   discounts: DiscountTier[];
   options: ProductOption[];
+  prepaymentRate?: number;
 }
