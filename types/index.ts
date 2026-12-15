@@ -68,6 +68,7 @@ export interface ProductionOrder {
   id?: string;
   orderNo: string;
   customer: string;
+  firmName?: string;
   items: ProductionOrderItem[];
   totalAmount: number;
   paidAmount: number;

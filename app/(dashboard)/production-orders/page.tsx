@@ -55,6 +55,7 @@ export default function ProductionOrdersPage() {
 
   // Form state
   const [customer, setCustomer] = useState('');
+  const [firmName, setFirmName] = useState('');
   const [note, setNote] = useState('');
   const [paidAmount, setPaidAmount] = useState('');
   const [saleAmount, setSaleAmount] = useState('');
@@ -74,7 +75,7 @@ export default function ProductionOrdersPage() {
   }, []);
 
   function resetForm() {
-    setCustomer(''); setNote(''); setPaidAmount(''); setSaleAmount(''); setItems([]); setProductSearch('');
+    setCustomer(''); setFirmName(''); setNote(''); setPaidAmount(''); setSaleAmount(''); setItems([]); setProductSearch('');
   }
 
   const prepRate = settings?.prepaymentRate ?? 30;
@@ -127,6 +128,7 @@ export default function ProductionOrdersPage() {
       const ref = await addDoc(collection(db, 'production_orders'), {
         orderNo: genOrderNo(),
         customer: customer.trim(),
+        firmName: firmName.trim() || null,
         items: orderItems,
         totalAmount: items.reduce((s, i) => s + i.printCost, 0),
         saleAmount: saleAmountNum || null,
@@ -211,7 +213,12 @@ export default function ProductionOrdersPage() {
                     return (
                       <tr key={o.id} style={{ cursor: 'pointer' }} onClick={() => setDetailId(o.id!)}>
                         <td style={{ fontWeight: 700, fontFamily: 'monospace', fontSize: 12 }}>{o.orderNo}</td>
-                        <td style={{ fontWeight: 600 }}>{o.customer}</td>
+                        <td>
+                          <div style={{ fontWeight: 600 }}>{o.customer}</div>
+                          {o.firmName && (
+                            <div style={{ fontSize: 11, color: 'var(--text-3)' }}>{o.firmName}</div>
+                          )}
+                        </td>
                         <td style={{ color: 'var(--text-3)', fontSize: 12 }}>{o.items.map(i => `${i.qty}× ${i.productName}`).join(', ')}</td>
                         <td style={{ fontWeight: 700 }}>₺{sale.toLocaleString('tr-TR')}</td>
                         <td style={{ color: '#16a34a', fontWeight: 600 }}>₺{o.paidAmount.toLocaleString('tr-TR')}</td>
@@ -270,9 +277,15 @@ export default function ProductionOrdersPage() {
               <button onClick={() => setOpen(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#aaa' }}><IconX size={20} /></button>
             </div>
 
-            <div className="form-group">
-              <label className="form-label">Müşteri Adı *</label>
-              <input className="form-input" value={customer} onChange={e => setCustomer(e.target.value)} placeholder="Müşteri adı" />
+            <div className="form-row-2" style={{ marginBottom: 12 }}>
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label className="form-label">Müşteri Adı *</label>
+                <input className="form-input" value={customer} onChange={e => setCustomer(e.target.value)} placeholder="Ad Soyad" />
+              </div>
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label className="form-label">Firma Adı</label>
+                <input className="form-input" value={firmName} onChange={e => setFirmName(e.target.value)} placeholder="Opsiyonel" />
+              </div>
             </div>
 
             {/* Tutar bloğu */}
@@ -397,6 +410,9 @@ export default function ProductionOrdersPage() {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
               <div>
                 <div style={{ fontWeight: 800, fontSize: 15 }}>{detailOrder.customer}</div>
+                {detailOrder.firmName && (
+                  <div style={{ fontSize: 12, color: 'var(--text-2)' }}>{detailOrder.firmName}</div>
+                )}
                 <div style={{ fontSize: 11, color: 'var(--text-3)', fontFamily: 'monospace' }}>{detailOrder.orderNo}</div>
               </div>
               <button onClick={() => setDetailId(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#aaa' }}><IconX size={20} /></button>
