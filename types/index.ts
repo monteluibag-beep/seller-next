@@ -59,6 +59,7 @@ export type ProductionOrderStatus = 'new' | 'confirmed' | 'production' | 'qualit
 export interface ProductionOrderItem {
   productId: string;
   productName: string;
+  photo?: string;
   qty: number;
   printOption?: string;
   printCost?: number;
@@ -73,6 +74,7 @@ export interface ProductionOrder {
   totalAmount: number;
   paidAmount: number;
   saleAmount?: number;
+  kdvRate?: number;
   status: ProductionOrderStatus;
   note?: string;
   createdBy: string;

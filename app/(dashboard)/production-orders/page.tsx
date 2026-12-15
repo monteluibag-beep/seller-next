@@ -59,8 +59,9 @@ export default function ProductionOrdersPage() {
   const [note, setNote] = useState('');
   const [paidAmount, setPaidAmount] = useState('');
   const [saleAmount, setSaleAmount] = useState('');
-  const [items, setItems] = useState<{ productId: string; productName: string; qty: number; printOption: string; printCost: number }[]>([]);
+  const [items, setItems] = useState<{ productId: string; productName: string; photo?: string; qty: number; printOption: string; printCost: number }[]>([]);
   const [productSearch, setProductSearch] = useState('');
+  const [kdvRate, setKdvRate] = useState<number | null>(null);
 
   useEffect(() => {
     Promise.all([
@@ -75,12 +76,14 @@ export default function ProductionOrdersPage() {
   }, []);
 
   function resetForm() {
-    setCustomer(''); setFirmName(''); setNote(''); setPaidAmount(''); setSaleAmount(''); setItems([]); setProductSearch('');
+    setCustomer(''); setFirmName(''); setNote(''); setPaidAmount(''); setSaleAmount(''); setItems([]); setProductSearch(''); setKdvRate(null);
   }
 
   const prepRate = settings?.prepaymentRate ?? 30;
   const saleAmountNum = parseFloat(saleAmount) || 0;
   const paidAmountNum = parseFloat(paidAmount) || 0;
+  const kdvAmount = kdvRate ? saleAmountNum * kdvRate / 100 : 0;
+  const totalWithKdv = saleAmountNum + kdvAmount;
   const remaining = saleAmountNum - paidAmountNum;
   const minPrepayment = saleAmountNum * prepRate / 100;
   const prepaymentWarning = saleAmountNum > 0 && paidAmountNum < minPrepayment;
@@ -96,7 +99,7 @@ export default function ProductionOrdersPage() {
 
   function addItem(p: Product) {
     if (items.find(i => i.productId === p.id)) return;
-    setItems(prev => [...prev, { productId: p.id!, productName: p.name, qty: 1, printOption: '', printCost: 0 }]);
+    setItems(prev => [...prev, { productId: p.id!, productName: p.name, photo: p.photo, qty: 1, printOption: '', printCost: 0 }]);
     setProductSearch('');
   }
 
@@ -122,6 +125,7 @@ export default function ProductionOrdersPage() {
       const orderItems: ProductionOrderItem[] = items.map(i => ({
         productId: i.productId,
         productName: i.productName,
+        ...(i.photo ? { photo: i.photo } : {}),
         qty: i.qty,
         ...(i.printOption ? { printOption: i.printOption, printCost: i.printCost } : {}),
       }));
@@ -132,6 +136,7 @@ export default function ProductionOrdersPage() {
         items: orderItems,
         totalAmount: items.reduce((s, i) => s + i.printCost, 0),
         saleAmount: saleAmountNum || null,
+        kdvRate: kdvRate || null,
         paidAmount: paidAmountNum,
         status: 'new' as ProductionOrderStatus,
         note: note.trim() || null,
@@ -300,10 +305,37 @@ export default function ProductionOrdersPage() {
               </div>
             </div>
 
-            {/* Tutar özeti + ön ödeme uyarısı */}
+            {/* Tutar özeti + KDV + ön ödeme uyarısı */}
             {saleAmountNum > 0 && (
               <div style={{ marginBottom: 14 }}>
-                <div style={{ display: 'flex', gap: 10, fontSize: 13, marginBottom: 8 }}>
+                {/* KDV seçici */}
+                <div style={{ marginBottom: 10 }}>
+                  <div style={{ fontSize: 10, color: 'var(--text-3)', marginBottom: 6, textTransform: 'uppercase', letterSpacing: .5 }}>KDV Oranı (opsiyonel)</div>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    {([null, 1, 10, 20] as (number | null)[]).map(r => (
+                      <button key={String(r)} onClick={() => setKdvRate(kdvRate === r ? null : r)}
+                        style={{ padding: '4px 14px', borderRadius: 20, border: '1px solid', cursor: 'pointer', fontSize: 12, fontWeight: 700,
+                          borderColor: kdvRate === r && r !== null ? '#6366f1' : 'var(--border)',
+                          background: kdvRate === r && r !== null ? '#6366f120' : 'var(--surface-2)',
+                          color: kdvRate === r && r !== null ? '#6366f1' : 'var(--text-2)' }}>
+                        {r === null ? '— Yok' : `%${r}`}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                {kdvRate !== null && (
+                  <div style={{ display: 'flex', gap: 10, marginBottom: 8 }}>
+                    <div style={{ flex: 1, background: '#6366f110', border: '1px solid #6366f130', borderRadius: 8, padding: '8px 12px', textAlign: 'center' }}>
+                      <div style={{ fontSize: 10, color: '#6366f1', marginBottom: 2 }}>KDV (%{kdvRate})</div>
+                      <div style={{ fontWeight: 800, fontSize: 15, color: '#6366f1' }}>₺{kdvAmount.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</div>
+                    </div>
+                    <div style={{ flex: 1, background: 'var(--surface-2)', borderRadius: 8, padding: '8px 12px', textAlign: 'center' }}>
+                      <div style={{ fontSize: 10, color: 'var(--text-3)', marginBottom: 2 }}>KDV DAHİL FATURA TUTARI</div>
+                      <div style={{ fontWeight: 800, fontSize: 15 }}>₺{totalWithKdv.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</div>
+                    </div>
+                  </div>
+                )}
+                <div style={{ display: 'flex', gap: 10, marginBottom: 8 }}>
                   <div style={{ flex: 1, background: 'var(--surface-2)', borderRadius: 8, padding: '8px 12px', textAlign: 'center' }}>
                     <div style={{ fontSize: 10, color: 'var(--text-3)', marginBottom: 2 }}>KALAN TUTAR</div>
                     <div style={{ fontWeight: 800, fontSize: 16, color: remaining > 0 ? '#f59e0b' : '#16a34a' }}>
@@ -359,7 +391,13 @@ export default function ProductionOrdersPage() {
                 {items.map(item => (
                   <div key={item.productId} style={{ background: 'var(--surface-2)', borderRadius: 8, padding: '10px 12px', border: '1px solid var(--border)' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                      <span style={{ fontWeight: 600, fontSize: 13 }}>{item.productName}</span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        {item.photo
+                          ? <img src={item.photo} alt="" style={{ width: 36, height: 36, borderRadius: 6, objectFit: 'cover', border: '1px solid var(--border)' }} />
+                          : <div style={{ width: 36, height: 36, borderRadius: 6, background: 'var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, color: 'var(--text-3)' }}>—</div>
+                        }
+                        <span style={{ fontWeight: 600, fontSize: 13 }}>{item.productName}</span>
+                      </div>
                       <button onClick={() => removeItem(item.productId)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#F87171' }}><IconX size={14} /></button>
                     </div>
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 8 }}>
@@ -454,8 +492,14 @@ export default function ProductionOrdersPage() {
             <div style={{ marginBottom: 16 }}>
               <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: .5, marginBottom: 8 }}>Ürünler</div>
               {detailOrder.items.map((item, i) => (
-                <div key={i} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--border)', fontSize: 13 }}>
-                  <span>{item.qty}× {item.productName}</span>
+                <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 0', borderBottom: '1px solid var(--border)', fontSize: 13 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    {item.photo
+                      ? <img src={item.photo} alt="" style={{ width: 32, height: 32, borderRadius: 5, objectFit: 'cover', border: '1px solid var(--border)' }} />
+                      : <div style={{ width: 32, height: 32, borderRadius: 5, background: 'var(--border)' }} />
+                    }
+                    <span>{item.qty}× {item.productName}</span>
+                  </div>
                   {item.printOption && <span style={{ color: 'var(--text-3)', fontSize: 12 }}>{item.printOption}{item.printCost ? ` +₺${item.printCost.toLocaleString('tr-TR')}` : ''}</span>}
                 </div>
               ))}
