@@ -1,13 +1,13 @@
 'use client';
 import { useState, useEffect } from 'react';
 import {
-  collection, getDocs, addDoc, updateDoc, doc, serverTimestamp, orderBy, query, getDoc, deleteDoc,
+  collection, getDocs, addDoc, updateDoc, doc, serverTimestamp, orderBy, query, getDoc, deleteDoc, where,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/hooks/useAuth';
-import type { Product, ProductionOrder, ProductionOrderStatus, ProductionOrderItem, MainSettings } from '@/types';
+import type { Product, ProductionOrder, ProductionOrderStatus, ProductionOrderItem, MainSettings, AppUser } from '@/types';
 import {
-  IconPlus, IconX, IconCheck, IconChevronRight, IconSearch, IconPackage, IconAlertTriangle, IconTrash,
+  IconPlus, IconX, IconCheck, IconChevronRight, IconSearch, IconPackage, IconAlertTriangle, IconTrash, IconBuildingFactory2,
 } from '@tabler/icons-react';
 
 const STATUS_STEPS: { key: ProductionOrderStatus; label: string; color: string }[] = [
@@ -47,6 +47,7 @@ export default function ProductionOrdersPage() {
   const { user, role } = useAuth();
   const [orders, setOrders] = useState<ProductionOrder[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
+  const [workers, setWorkers] = useState<AppUser[]>([]);
   const [settings, setSettings] = useState<MainSettings | null>(null);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
@@ -55,6 +56,16 @@ export default function ProductionOrdersPage() {
   const [canDelete, setCanDelete] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState<ProductionOrder | null>(null);
   const [deleting, setDeleting] = useState(false);
+
+  // Atölye atama modal state
+  const [assignOpen, setAssignOpen] = useState(false);
+  const [assignOrder, setAssignOrder] = useState<ProductionOrder | null>(null);
+  const [assignWorker, setAssignWorker] = useState('');
+  const [assignQty, setAssignQty] = useState('');
+  const [assignUnitPrice, setAssignUnitPrice] = useState('');
+  const [assignDueDate, setAssignDueDate] = useState('');
+  const [assignNote, setAssignNote] = useState('');
+  const [assignSaving, setAssignSaving] = useState(false);
 
   // Form state
   const [customer, setCustomer] = useState('');
@@ -71,10 +82,12 @@ export default function ProductionOrdersPage() {
       getDocs(query(collection(db, 'production_orders'), orderBy('createdAt', 'desc'))),
       getDocs(collection(db, 'products')),
       getDoc(doc(db, 'settings', 'main')),
-    ]).then(([ordSnap, prodSnap, settSnap]) => {
+      getDocs(query(collection(db, 'users'), where('role', '==', 'atolye'))),
+    ]).then(([ordSnap, prodSnap, settSnap, workersSnap]) => {
       setOrders(ordSnap.docs.map(d => ({ id: d.id, ...d.data() } as ProductionOrder)));
       setProducts(prodSnap.docs.map(d => ({ id: d.id, ...d.data() } as Product)));
       if (settSnap.exists()) setSettings(settSnap.data() as MainSettings);
+      setWorkers(workersSnap.docs.map(d => ({ id: d.id, ...d.data() } as AppUser)));
     }).finally(() => setLoading(false));
     // Yetki kontrolü
     getDoc(doc(db, 'settings', 'permissions')).then(snap => {
@@ -175,6 +188,52 @@ export default function ProductionOrdersPage() {
       ...(tsField[next] ? { [tsField[next]]: serverTimestamp() } : {}),
     });
     setOrders(prev => prev.map(o => o.id === order.id ? { ...o, status: next } : o));
+  }
+
+  function openAssign(order: ProductionOrder) {
+    setAssignOrder(order);
+    const totalQty = order.items.reduce((s, i) => s + i.qty, 0);
+    setAssignQty(String(totalQty));
+    setAssignWorker('');
+    setAssignUnitPrice('');
+    setAssignDueDate('');
+    setAssignNote('');
+    setAssignOpen(true);
+  }
+
+  async function saveAssign() {
+    if (!assignOrder || !assignWorker) return;
+    setAssignSaving(true);
+    const worker = workers.find(w => w.uid === assignWorker);
+    const qty = parseInt(assignQty) || 1;
+    const unitPrice = parseFloat(assignUnitPrice) || 0;
+    try {
+      await addDoc(collection(db, 'tasks'), {
+        title: assignOrder.orderNo,
+        description: assignOrder.items.map(i => `${i.qty}× ${i.productName}`).join(', '),
+        assignedTo: assignWorker,
+        assignedToName: worker?.name || worker?.email || '',
+        price: qty * unitPrice,
+        qty,
+        unitPrice,
+        showPriceToWorkshop: false,
+        status: 'todo',
+        category: 'Üretim Siparişi',
+        createdBy: user?.uid || '',
+        createdByName: user?.displayName || user?.email || '',
+        createdAt: serverTimestamp(),
+        startedAt: null,
+        completedAt: null,
+        dueDate: assignDueDate || null,
+        note: assignNote,
+        productionOrderId: assignOrder.id,
+        productionOrderNo: assignOrder.orderNo,
+      });
+      setAssignOpen(false);
+      setAssignOrder(null);
+    } finally {
+      setAssignSaving(false);
+    }
   }
 
   const detailOrder = orders.find(o => o.id === detailId);
@@ -604,12 +663,93 @@ export default function ProductionOrdersPage() {
               ) : <span />}
               <div style={{ display: 'flex', gap: 10 }}>
                 <button className="btn btn-secondary" onClick={() => setDetailId(null)}>Kapat</button>
+                {canAdvance && workers.length > 0 && (
+                  <button
+                    onClick={() => openAssign(detailOrder)}
+                    style={{ background: 'rgba(59,130,246,.12)', border: '1px solid rgba(59,130,246,.25)', borderRadius: 8, padding: '7px 14px', cursor: 'pointer', color: '#3b82f6', fontWeight: 600, fontSize: 13, display: 'flex', alignItems: 'center', gap: 6 }}
+                  >
+                    <IconBuildingFactory2 size={14} /> Atölye Ata
+                  </button>
+                )}
                 {canAdvance && nextStatus(detailOrder.status) && (
                   <button className="btn btn-primary" onClick={() => advanceStatus(detailOrder)}>
                     → {statusMeta(nextStatus(detailOrder.status)!).label}
                   </button>
                 )}
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Atölye atama modalı */}
+      {assignOpen && assignOrder && (
+        <div className="modal-overlay">
+          <div className="modal-box" style={{ maxWidth: 480 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 }}>
+              <div>
+                <h3 style={{ fontSize: 16, fontWeight: 700 }}>Atölye Ata</h3>
+                <div style={{ fontSize: 12, color: 'var(--text-3)', fontFamily: 'monospace', marginTop: 2 }}>{assignOrder.orderNo}</div>
+              </div>
+              <button onClick={() => setAssignOpen(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#aaa' }}><IconX size={20} /></button>
+            </div>
+
+            {/* Sipariş özeti */}
+            <div style={{ background: 'var(--surface-2)', borderRadius: 8, padding: '8px 12px', marginBottom: 16, fontSize: 12, color: 'var(--text-2)' }}>
+              <strong style={{ color: 'var(--text-1)' }}>{assignOrder.customer}</strong>
+              {assignOrder.firmName && ` · ${assignOrder.firmName}`}
+              <div style={{ marginTop: 4, color: 'var(--text-3)' }}>
+                {assignOrder.items.map(i => `${i.qty}× ${i.productName}`).join(', ')}
+              </div>
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Atölye / Fason Üretici *</label>
+              <select className="form-input" value={assignWorker} onChange={e => setAssignWorker(e.target.value)}>
+                <option value="">Atölye Seç</option>
+                {workers.map(w => <option key={w.uid} value={w.uid}>{w.name || w.email}</option>)}
+              </select>
+            </div>
+
+            <div className="form-row-2">
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label className="form-label">Üretilecek Adet</label>
+                <input className="form-input" type="number" min={1} value={assignQty}
+                  onChange={e => setAssignQty(e.target.value)} placeholder="Toplam adet" />
+              </div>
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label className="form-label">Birim Fiyat (₺)</label>
+                <input className="form-input" type="number" min={0} step="0.01" value={assignUnitPrice}
+                  onChange={e => setAssignUnitPrice(e.target.value)} placeholder="0.00" />
+              </div>
+            </div>
+
+            {assignQty && assignUnitPrice && (
+              <div style={{ background: 'rgba(232,93,4,.06)', border: '1px solid rgba(232,93,4,.2)', borderRadius: 8, padding: '8px 14px', margin: '10px 0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13 }}>
+                <span style={{ color: 'var(--text-2)' }}>{assignQty} adet × ₺{assignUnitPrice}</span>
+                <strong style={{ color: '#E85D04', fontSize: 15 }}>= ₺{((parseInt(assignQty)||0) * (parseFloat(assignUnitPrice)||0)).toLocaleString('tr-TR')}</strong>
+              </div>
+            )}
+
+            <div className="form-row-2" style={{ marginTop: 10 }}>
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label className="form-label">Bitiş Tarihi</label>
+                <input className="form-input" type="date" value={assignDueDate} onChange={e => setAssignDueDate(e.target.value)} />
+              </div>
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label className="form-label">Not</label>
+                <input className="form-input" value={assignNote} onChange={e => setAssignNote(e.target.value)} placeholder="Opsiyonel" />
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 18 }}>
+              <button className="btn btn-secondary" onClick={() => setAssignOpen(false)} disabled={assignSaving}>İptal</button>
+              <button className="btn btn-primary" onClick={saveAssign}
+                disabled={assignSaving || !assignWorker || !assignQty}
+                style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <IconBuildingFactory2 size={14} />
+                {assignSaving ? 'Kaydediliyor...' : 'Fason Görevi Oluştur'}
+              </button>
             </div>
           </div>
         </div>

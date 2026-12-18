@@ -170,6 +170,8 @@ export interface Task {
   note: string;
   paid?: boolean;
   paidAt?: unknown;
+  productionOrderId?: string;
+  productionOrderNo?: string;
 }
 
 export interface Payment {
@@ -186,7 +188,8 @@ export interface Payment {
 
 export type PermissionKey =
   | 'products' | 'stock' | 'sales' | 'offers'
-  | 'categories' | 'users' | 'settings' | 'tasks' | 'my-tasks' | 'fason' | 'atolye' | 'payment';
+  | 'categories' | 'users' | 'settings' | 'tasks' | 'my-tasks' | 'fason' | 'atolye' | 'payment'
+  | 'production-order-delete';
 
 export interface Permissions {
   admin: PermissionKey[];

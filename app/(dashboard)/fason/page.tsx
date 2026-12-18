@@ -117,7 +117,11 @@ export default function FasonPage() {
       if (editing?.id) {
         await updateDoc(doc(db, 'tasks', editing.id), payload);
       } else {
-        await addDoc(collection(db, 'tasks'), { ...payload, status: 'todo', createdBy: user?.uid || '', createdByName: user?.displayName || user?.email || '', createdAt: serverTimestamp(), startedAt: null, completedAt: null });
+        await addDoc(collection(db, 'tasks'), {
+          ...payload, status: 'todo',
+          createdBy: user?.uid || '', createdByName: user?.displayName || user?.email || '',
+          createdAt: serverTimestamp(), startedAt: null, completedAt: null,
+        });
       }
       setOpen(false);
       loadAll();
@@ -255,7 +259,12 @@ export default function FasonPage() {
                       )}
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 10px', alignItems: 'center' }}>
                         <span style={{ fontSize: 12, color: 'var(--text-2)', fontWeight: 600 }}>👤 {t.assignedToName || '—'}</span>
-                        {t.category && (
+                        {t.productionOrderNo && (
+                          <span style={{ fontSize: 11, background: 'rgba(232,93,4,.12)', color: '#E85D04', borderRadius: 6, padding: '2px 8px', fontWeight: 700, fontFamily: 'monospace' }}>
+                            🏭 {t.productionOrderNo}
+                          </span>
+                        )}
+                        {t.category && !t.productionOrderNo && (
                           <span style={{ fontSize: 11, background: 'rgba(59,130,246,.15)', color: '#60a5fa', borderRadius: 6, padding: '2px 8px', fontWeight: 600 }}>
                             {t.category}
                           </span>
@@ -488,6 +497,13 @@ export default function FasonPage() {
 
             {/* Form body */}
             <div style={{ padding: '16px 18px 0' }}>
+
+              {/* Üretim siparişi bilgisi (readonly) */}
+              {editing?.productionOrderNo && (
+                <div style={{ background: 'rgba(232,93,4,.08)', border: '1px solid rgba(232,93,4,.2)', borderRadius: 8, padding: '8px 12px', marginBottom: 14, fontSize: 13, color: '#E85D04', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}>
+                  🏭 Üretim Siparişi: {editing.productionOrderNo}
+                </div>
+              )}
 
               {/* Görev */}
               <div className="form-group">
