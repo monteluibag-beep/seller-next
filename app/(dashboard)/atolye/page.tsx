@@ -1,12 +1,14 @@
 'use client';
 import { useEffect, useState } from 'react';
 import {
-  collection, getDocs, addDoc, query, where, orderBy, serverTimestamp,
+  collection, getDocs, addDoc, query, where, orderBy, serverTimestamp, deleteDoc, doc,
 } from 'firebase/firestore';
+import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
 import { db } from '@/lib/firebase';
+import { secondaryAuth } from '@/lib/auth';
 import { useAuth } from '@/hooks/useAuth';
 import type { AppUser, Task, Payment } from '@/types';
-import { IconX, IconCoin, IconHistory } from '@tabler/icons-react';
+import { IconX, IconCoin, IconHistory, IconPlus, IconTrash } from '@tabler/icons-react';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
 } from 'recharts';
@@ -294,6 +296,17 @@ export default function AtölyelerPage() {
   // Show pay buttons for admin/mudur (null means still loading — show after resolve)
   const canPay = role === 'admin' || role === 'mudur';
 
+  // Atölye ekle modal
+  const [addOpen, setAddOpen] = useState(false);
+  const [addForm, setAddForm] = useState({ name: '', email: '', password: '' });
+  const [addSaving, setAddSaving] = useState(false);
+  const [addError, setAddError] = useState('');
+
+  // Atölye sil onay
+  const [deleteTarget, setDeleteTarget] = useState<WorkerStat | null>(null);
+  const [deleteError, setDeleteError] = useState('');
+  const [deleting, setDeleting] = useState(false);
+
   useEffect(() => { loadAll(); }, []);
 
   async function loadAll() {
@@ -358,6 +371,47 @@ export default function AtölyelerPage() {
     loadAll();
   }
 
+  async function addWorker() {
+    if (!addForm.name.trim() || !addForm.email.trim() || addForm.password.length < 6) return;
+    setAddSaving(true);
+    setAddError('');
+    try {
+      const cred = await createUserWithEmailAndPassword(secondaryAuth, addForm.email, addForm.password);
+      await updateProfile(cred.user, { displayName: addForm.name });
+      await secondaryAuth.signOut();
+      await addDoc(collection(db, 'users'), {
+        name: addForm.name, email: addForm.email,
+        role: 'atolye', uid: cred.user.uid, active: true,
+      });
+      setAddOpen(false);
+      setAddForm({ name: '', email: '', password: '' });
+      loadAll();
+    } catch (e: unknown) {
+      const code = (e as { code?: string })?.code;
+      if (code === 'auth/email-already-in-use') setAddError('Bu e-posta zaten kullanılıyor');
+      else if (code === 'auth/invalid-email') setAddError('Geçersiz e-posta adresi');
+      else setAddError('Bir hata oluştu. Tekrar deneyin.');
+    } finally {
+      setAddSaving(false);
+    }
+  }
+
+  async function deleteWorker(ws: WorkerStat) {
+    if (ws.kalan !== 0) {
+      setDeleteError(`Kalan bakiye ₺${ws.kalan.toLocaleString('tr-TR')} olduğu için silinemez. Önce bakiyeyi sıfırlayın.`);
+      return;
+    }
+    setDeleting(true);
+    setDeleteError('');
+    try {
+      await deleteDoc(doc(db, 'users', ws.worker.id!));
+      setDeleteTarget(null);
+      loadAll();
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   const chartData = workerStats.map(ws => ({
     name: (ws.worker.name || ws.worker.email || '').split(' ')[0],
     'Yapılacak': ws.todo,
@@ -372,14 +426,21 @@ export default function AtölyelerPage() {
           <div className="page-title">Atölyeler</div>
           <div className="page-sub">{workerStats.length} atölye çalışanı</div>
         </div>
-        {canPay && allPayments.length > 0 && (
-          <button
-            className="btn btn-secondary"
-            onClick={() => exportPaymentPDF(allPayments, undefined, workerStats)}
-          >
-            🖨️ Tümünü PDF İndir
-          </button>
-        )}
+        <div style={{ display: 'flex', gap: 8 }}>
+          {canPay && allPayments.length > 0 && (
+            <button
+              className="btn btn-secondary"
+              onClick={() => exportPaymentPDF(allPayments, undefined, workerStats)}
+            >
+              🖨️ PDF İndir
+            </button>
+          )}
+          {canPay && (
+            <button className="btn btn-primary" onClick={() => { setAddForm({ name: '', email: '', password: '' }); setAddError(''); setAddOpen(true); }}>
+              <IconPlus size={16} /> Atölye Ekle
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="page-content">
@@ -443,6 +504,15 @@ export default function AtölyelerPage() {
                     }}>
                       {ws.worker.active ? 'Aktif' : 'Pasif'}
                     </span>
+                    {canPay && (
+                      <button
+                        onClick={() => { setDeleteError(''); setDeleteTarget(ws); }}
+                        title="Atölyeyi Sil"
+                        style={{ width: 30, height: 30, borderRadius: 8, background: 'rgba(239,68,68,.1)', border: 'none', color: '#DC2626', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
+                      >
+                        <IconTrash size={14} />
+                      </button>
+                    )}
                   </div>
 
                   {/* Task Counts */}
@@ -701,6 +771,106 @@ export default function AtölyelerPage() {
                   </div>
                 </div>
               ))}
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Atölye Ekle Modal */}
+      {addOpen && (
+        <div className="modal-overlay" onClick={e => e.target === e.currentTarget && setAddOpen(false)}>
+          <div className="modal-box" style={{ maxWidth: 420 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 }}>
+              <h3 style={{ fontSize: 16, fontWeight: 700 }}>Atölye Ekle</h3>
+              <button onClick={() => setAddOpen(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#aaa' }}><IconX size={20} /></button>
+            </div>
+
+            {addError && (
+              <div style={{ background: 'rgba(239,68,68,.08)', border: '1px solid rgba(239,68,68,.2)', color: '#DC2626', padding: '10px 14px', borderRadius: 8, fontSize: 13, marginBottom: 14 }}>
+                {addError}
+              </div>
+            )}
+
+            <div className="form-group">
+              <label className="form-label">Ad Soyad *</label>
+              <input className="form-input" value={addForm.name} onChange={e => setAddForm(f => ({ ...f, name: e.target.value }))} placeholder="Atölye adı" autoFocus />
+            </div>
+            <div className="form-group">
+              <label className="form-label">E-posta *</label>
+              <input className="form-input" type="email" value={addForm.email} onChange={e => setAddForm(f => ({ ...f, email: e.target.value }))} placeholder="atolye@firma.com" />
+            </div>
+            <div className="form-group">
+              <label className="form-label">Şifre * (min 6 karakter)</label>
+              <input className="form-input" type="password" value={addForm.password} onChange={e => setAddForm(f => ({ ...f, password: e.target.value }))} placeholder="Minimum 6 karakter" />
+            </div>
+
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 4 }}>
+              <button className="btn btn-secondary" onClick={() => setAddOpen(false)} disabled={addSaving}>İptal</button>
+              <button className="btn btn-primary" onClick={addWorker}
+                disabled={addSaving || !addForm.name.trim() || !addForm.email.trim() || addForm.password.length < 6}>
+                {addSaving ? 'Oluşturuluyor...' : 'Atölye Oluştur'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Atölye Sil Onay Modal */}
+      {deleteTarget && (
+        <div className="modal-overlay">
+          <div className="modal-box" style={{ maxWidth: 400 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+              <h3 style={{ fontSize: 16, fontWeight: 700, color: '#DC2626' }}>Atölyeyi Sil</h3>
+              <button onClick={() => setDeleteTarget(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#aaa' }}><IconX size={20} /></button>
+            </div>
+
+            <div style={{ fontSize: 14, marginBottom: 14, color: 'var(--text-2)' }}>
+              <strong style={{ color: 'var(--text-1)' }}>{deleteTarget.worker.name}</strong> adlı atölyeyi silmek istediğinize emin misiniz?
+            </div>
+
+            {/* Bakiye bilgisi */}
+            <div style={{ background: 'var(--surface-2)', borderRadius: 8, padding: '10px 14px', marginBottom: 14, fontSize: 13 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                <span style={{ color: 'var(--text-3)' }}>Toplam Hakediş</span>
+                <strong>₺{deleteTarget.hakedis.toLocaleString('tr-TR')}</strong>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                <span style={{ color: 'var(--text-3)' }}>Ödenen</span>
+                <strong style={{ color: '#10b981' }}>₺{deleteTarget.odenen.toLocaleString('tr-TR')}</strong>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: 6, borderTop: '1px solid var(--border)' }}>
+                <span style={{ fontWeight: 700 }}>Kalan Bakiye</span>
+                <strong style={{ color: deleteTarget.kalan > 0 ? '#DC2626' : '#10b981', fontSize: 15 }}>
+                  ₺{deleteTarget.kalan.toLocaleString('tr-TR')}
+                </strong>
+              </div>
+            </div>
+
+            {deleteError && (
+              <div style={{ background: 'rgba(239,68,68,.08)', border: '1px solid rgba(239,68,68,.2)', color: '#DC2626', padding: '10px 14px', borderRadius: 8, fontSize: 13, marginBottom: 14 }}>
+                {deleteError}
+              </div>
+            )}
+
+            {deleteTarget.kalan !== 0 ? (
+              <div style={{ background: 'rgba(245,158,11,.08)', border: '1px solid rgba(245,158,11,.3)', borderRadius: 8, padding: '10px 14px', fontSize: 13, color: '#d97706', marginBottom: 14 }}>
+                ⚠️ Kalan bakiye sıfır olmadan atölye silinemez. Önce ödeme yaparak bakiyeyi kapatın.
+              </div>
+            ) : null}
+
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+              <button className="btn btn-secondary" onClick={() => setDeleteTarget(null)} disabled={deleting}>İptal</button>
+              <button
+                disabled={deleting || deleteTarget.kalan !== 0}
+                onClick={() => deleteWorker(deleteTarget)}
+                style={{
+                  background: '#DC2626', color: '#fff', border: 'none', borderRadius: 8,
+                  padding: '8px 18px', fontWeight: 600, fontSize: 14,
+                  cursor: deleteTarget.kalan !== 0 ? 'not-allowed' : 'pointer',
+                  opacity: deleteTarget.kalan !== 0 || deleting ? .4 : 1,
+                }}
+              >
+                {deleting ? 'Siliniyor...' : 'Evet, Sil'}
+              </button>
             </div>
           </div>
         </div>
