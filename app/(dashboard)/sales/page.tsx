@@ -156,7 +156,8 @@ export default function SalesPage() {
     setCart(c => {
       const existing = c.find(i => i.productId === p.id);
       if (existing) return c.map(i => i.productId === p.id ? { ...i, qty: i.qty + 1 } : i);
-      return [...c, { productId: p.id!, name: p.name, qty: 1, price: p.list, cost: p.cost, listPrice: p.list }];
+      const costTry = p.cost > 0 ? p.cost : (p.costUsd && rates?.USD ? p.costUsd * rates.USD : 0);
+      return [...c, { productId: p.id!, name: p.name, qty: 1, price: p.list, cost: costTry, listPrice: p.list }];
     });
     setProductSearch('');
   }
