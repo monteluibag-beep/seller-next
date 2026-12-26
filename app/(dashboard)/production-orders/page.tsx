@@ -237,7 +237,9 @@ export default function ProductionOrdersPage() {
       const unitPrice = origQty > 0 ? origAmount / origQty : 0;
       const newQty = revizeItems.reduce((s, r) => s + r.actualQty, 0);
       const autoAmount = unitPrice > 0 ? Math.round(unitPrice * newQty) : 0;
-      const finalSaleAmount = parseFloat(revizeSaleAmount) || autoAmount || origAmount;
+      const manualAmount = parseFloat(revizeSaleAmount);
+      // kullanıcı tutarı değiştirdiyse onu kullan, değiştirmediyse birim fiyat × fiili adet
+      const finalSaleAmount = (manualAmount && manualAmount !== origAmount) ? manualAmount : (autoAmount || origAmount);
       await updateDoc(doc(db, 'production_orders', revizeOrder.id!), {
         items: updatedItems,
         saleAmount: finalSaleAmount,
