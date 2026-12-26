@@ -13,10 +13,17 @@ export default function UpdateBanner() {
       if (!res.ok) return;
       const { buildId } = await res.json();
       if (!buildId) return;
-      if (seenId.current === null) {
-        seenId.current = buildId; // ilk yükleme — referans al
-      } else if (buildId !== seenId.current) {
-        setShow(true); // yeni deploy algılandı
+
+      const stored = localStorage.getItem('app-build-id');
+      if (!stored) {
+        // İlk açılış — kaydet, banner gösterme
+        localStorage.setItem('app-build-id', buildId);
+        seenId.current = buildId;
+      } else if (buildId !== stored) {
+        // Yeni deploy var — önceki oturumdan farklı
+        setShow(true);
+      } else {
+        seenId.current = buildId;
       }
     } catch { /* ağ hatası */ }
   }
@@ -61,7 +68,7 @@ export default function UpdateBanner() {
           Sonra
         </button>
         <button
-          onClick={() => location.reload()}
+          onClick={() => { localStorage.removeItem('app-build-id'); location.reload(); }}
           style={{ height: 36, padding: '0 16px', borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: 'pointer', background: '#E85D04', border: 'none', color: '#fff' }}
         >
           Yenile
