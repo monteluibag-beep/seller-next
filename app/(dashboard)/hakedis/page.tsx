@@ -84,6 +84,7 @@ export default function HakedisPage() {
 
     for (const d of salesSnap.docs) {
       const s = { id: d.id, ...d.data() } as Sale & { items?: Array<{ qty: number; cost?: number }> };
+      if (s.status !== 'completed') continue;
       const dt = toDate(s.date);
       if (!dt || dt < start || dt >= end) continue;
       const revenue = s.total || 0;
@@ -104,9 +105,10 @@ export default function HakedisPage() {
 
     for (const d of prodSnap.docs) {
       const o = { id: d.id, ...d.data() } as ProductionOrder;
-      const dt = toDate(o.createdAt);
+      if (o.status !== 'shipped') continue;
+      const dt = toDate(o.shippedAt ?? o.createdAt);
       if (!dt || dt < start || dt >= end) continue;
-      const saleNet = o.saleAmount ?? 0; // KDV hariç, direkt hakediş tabanı
+      const saleNet = o.saleAmount ?? 0;
       const cost = o.totalAmount ?? 0;
       const shipping = o.shippingCost || 0;
       if (saleNet === 0) continue;
