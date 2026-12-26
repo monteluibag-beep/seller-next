@@ -1195,7 +1195,7 @@ export default function SalesPage() {
               <button className="btn btn-secondary" onClick={() => {
                 const lines = detailSale.items.map(i => `• ${i.name} - ${i.qty} adet × ₺${i.price.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} = ₺${(i.price * i.qty).toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`).join('\n');
                 const totalQtyWa = detailSale.items.reduce((s, i) => s + i.qty, 0);
-                const msg = `📋 *Toptan Satış - Fatura Bilgisi*\n\n👤 Müşteri: ${detailSale.customer}\n📅 Tarih: ${formatDate(detailSale.date)}\n\n📦 Ürünler:\n${lines}\n\n📊 Toplam Adet: ${totalQtyWa}\n💰 Toplam Tutar: ₺${detailSale.total.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`;
+                const msg = `📋 *Toptan Satış - Fatura Bilgisi*\n\n👤 Müşteri: ${detailSale.customer}\n📅 Tarih: ${formatDate(detailSale.date)}\n\n📦 Ürünler:\n${lines}\n\n📊 Toplam Adet: ${totalQtyWa}\n\n💰 KDV Hariç Toplam: ₺${detailSale.total.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}\n_(Toptan satış tutarları KDV hariçtir. KDV ayrıca uygulanır.)_`;
                 window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
               }} style={{ background: '#25D366', color: '#fff', border: 'none' }}>
                 💬 Muhasebe
@@ -1527,7 +1527,7 @@ export default function SalesPage() {
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
               <button className="btn btn-secondary" onClick={() => setOnlineDetailId(null)}>Kapat</button>
               <button className="btn btn-secondary" onClick={() => {
-                const msg = `🛒 *Online Satış - Fatura Bilgisi*\n\n👤 Alıcı: ${onlineDetail.buyerName}\n📦 Ürün: ${onlineDetail.productName}\n💳 Ödeme: ${PAYMENT_LABELS[onlineDetail.paymentMethod]}\n📅 Tarih: ${formatDate(onlineDetail.date)}\n\n💰 KDV Dahil Toplam: ₺${onlineDetail.total.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`;
+                const msg = `🛒 *Online Satış - Fatura Bilgisi*\n\n👤 Alıcı: ${onlineDetail.buyerName}\n📦 Ürün: ${onlineDetail.productName}\n💳 Ödeme: ${PAYMENT_LABELS[onlineDetail.paymentMethod]}\n📅 Tarih: ${formatDate(onlineDetail.date)}\n\n💰 KDV Hariç Tutar: ₺${onlineDetail.baseAmount.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}\n🧾 KDV (%${onlineDetail.kdvRate}): ₺${onlineDetail.kdvAmount.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}\n🚚 Kargo: ₺${onlineDetail.shippingCost.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}\n\n✅ KDV Dahil Toplam: ₺${onlineDetail.total.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`;
                 window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
               }} style={{ background: '#25D366', color: '#fff', border: 'none' }}>
                 💬 Muhasebe
