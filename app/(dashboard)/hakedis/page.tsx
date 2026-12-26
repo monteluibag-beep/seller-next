@@ -83,21 +83,23 @@ export default function HakedisPage() {
     const result: Row[] = [];
 
     for (const d of salesSnap.docs) {
-      const s = { id: d.id, ...d.data() } as Sale;
+      const s = { id: d.id, ...d.data() } as Sale & { items?: Array<{ qty: number; cost?: number }> };
       const dt = toDate(s.date);
       if (!dt || dt < start || dt >= end) continue;
       const revenue = s.total || 0;
       const shipping = s.shippingCost || 0;
-      result.push({ id: d.id, date: dt, source: 'toptan', label: s.customer, revenue, cost: 0, shipping, codComm: 0, hakedis: revenue - shipping });
+      const cost = (s.items || []).reduce((sum, i) => sum + (i.qty * (i.cost || 0)), 0);
+      result.push({ id: d.id, date: dt, source: 'toptan', label: s.customer, revenue, cost, shipping, codComm: 0, hakedis: revenue - cost - shipping });
     }
 
     for (const d of onlineSnap.docs) {
-      const s = { id: d.id, ...d.data() } as OnlineSale;
+      const s = { id: d.id, ...d.data() } as OnlineSale & { productCost?: number };
       const dt = toDate(s.date);
       if (!dt || dt < start || dt >= end) continue;
       const codComm = s.codCommission || 0;
       const revenue = s.baseAmount || 0;
-      result.push({ id: d.id, date: dt, source: 'online', label: `${s.buyerName} — ${s.productName}`, revenue, cost: 0, shipping: s.shippingCost || 0, codComm, hakedis: revenue - codComm });
+      const cost = s.productCost || 0;
+      result.push({ id: d.id, date: dt, source: 'online', label: `${s.buyerName} — ${s.productName}`, revenue, cost, shipping: s.shippingCost || 0, codComm, hakedis: revenue - cost - s.shippingCost - codComm });
     }
 
     for (const d of prodSnap.docs) {

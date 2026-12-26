@@ -28,6 +28,7 @@ export interface SaleItem {
   name: string;
   qty: number;
   price: number;
+  cost?: number;
 }
 
 export interface Sale {

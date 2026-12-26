@@ -49,6 +49,8 @@ export default function SalesPage() {
   const [onlineDetailId, setOnlineDetailId] = useState<string | null>(null);
   const [onlBuyer, setOnlBuyer] = useState('');
   const [onlProduct, setOnlProduct] = useState('');
+  const [onlProductId, setOnlProductId] = useState<string | null>(null);
+  const [onlProductCost, setOnlProductCost] = useState<number>(0);
   const [onlPayment, setOnlPayment] = useState<OnlinePaymentMethod>('havale');
   const [onlShipping, setOnlShipping] = useState('');
   const [onlKdv, setOnlKdv] = useState<number>(20);
@@ -103,7 +105,7 @@ export default function SalesPage() {
   }
 
   function resetOnlineForm() {
-    setOnlBuyer(''); setOnlProduct(''); setOnlPayment('havale');
+    setOnlBuyer(''); setOnlProduct(''); setOnlProductId(null); setOnlProductCost(0); setOnlPayment('havale');
     setOnlShipping(''); setOnlKdv(20); setOnlBase(''); setOnlNote(''); setOnlTracking(''); setOnlCodCommission(''); setOnlSaticiId(''); setOnlProductSearch('');
   }
 
@@ -121,6 +123,8 @@ export default function SalesPage() {
       await addDoc(collection(db, 'online_sales'), {
         buyerName: onlBuyer.trim(),
         productName: onlProduct.trim(),
+        productId: onlProductId || null,
+        productCost: onlProductCost || null,
         paymentMethod: onlPayment,
         shippingCost: onlShippingNum,
         codCommission: codComm || null,
@@ -203,9 +207,10 @@ export default function SalesPage() {
     if (!customer.trim() || cart.length === 0) return;
     setSaving(true);
     try {
-      const items: SaleItem[] = cart.map(i => ({
+      const items = cart.map(i => ({
         productId: i.productId, name: i.name, qty: i.qty,
         price: parseFloat((i.price * (1 - discountRate / 100)).toFixed(2)),
+        cost: i.cost || 0,
       }));
       const shippingNum = parseFloat(saleShipping) || 0;
       const saleSatici = saticilar.find(s => s.id === saleSaticiId);
@@ -1351,7 +1356,7 @@ export default function SalesPage() {
                     {onlProductSearch.length > 0 && (
                       <div style={{ position: 'absolute', zIndex: 60, left: 0, right: 0, top: '100%', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 8, boxShadow: '0 4px 16px rgba(0,0,0,.15)', maxHeight: 200, overflowY: 'auto' }}>
                         {products.filter(p => p.name.toLowerCase().includes(onlProductSearch.toLowerCase()) || p.code?.toLowerCase().includes(onlProductSearch.toLowerCase())).slice(0, 10).map(p => (
-                          <div key={p.id} onClick={() => { setOnlProduct(p.name); setOnlProductSearch(''); }}
+                          <div key={p.id} onClick={() => { setOnlProduct(p.name); setOnlProductId(p.id!); setOnlProductCost(p.cost > 0 ? p.cost : (p.costUsd && rates?.USD ? p.costUsd * rates.USD : 0)); setOnlProductSearch(''); }}
                             style={{ padding: '9px 14px', cursor: 'pointer', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', fontSize: 13 }}
                             onMouseEnter={e => (e.currentTarget.style.background = 'var(--surface-2)')}
                             onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}>
@@ -1360,7 +1365,7 @@ export default function SalesPage() {
                           </div>
                         ))}
                         {products.filter(p => p.name.toLowerCase().includes(onlProductSearch.toLowerCase()) || p.code?.toLowerCase().includes(onlProductSearch.toLowerCase())).length === 0 && (
-                          <div onClick={() => { setOnlProduct(onlProductSearch); setOnlProductSearch(''); }} style={{ padding: '9px 14px', cursor: 'pointer', fontSize: 13, color: 'var(--text-2)' }}>
+                          <div onClick={() => { setOnlProduct(onlProductSearch); setOnlProductId(null); setOnlProductCost(0); setOnlProductSearch(''); }} style={{ padding: '9px 14px', cursor: 'pointer', fontSize: 13, color: 'var(--text-2)' }}>
                             &ldquo;{onlProductSearch}&rdquo; olarak kaydet
                           </div>
                         )}
