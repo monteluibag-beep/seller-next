@@ -12,7 +12,7 @@ import {
   IconReceipt, IconFileText, IconTag, IconUsers,
   IconSettings, IconLogout, IconMenu2,
   IconChevronLeft, IconClipboardList, IconBuildingFactory2,
-  IconSun, IconMoon, IconBook2, IconTruckDelivery,
+  IconSun, IconMoon, IconBook2, IconTruckDelivery, IconCoin,
 } from '@tabler/icons-react';
 
 const ALL_NAV = [
@@ -25,6 +25,7 @@ const ALL_NAV = [
   { href: '/production-orders', label: 'Üretim Siparişi', icon: IconTruckDelivery, group: 'Yönetim', roles: ['admin', 'mudur', 'sales', 'atolye'] },
   { href: '/fason', label: 'Fason Takip', icon: IconClipboardList, group: 'Yönetim', roles: ['admin', 'mudur', 'atolye', 'sales'] },
   { href: '/atolye', label: 'Atölyeler', icon: IconBuildingFactory2, group: 'Yönetim', roles: ['admin', 'mudur'] },
+  { href: '/hakedis', label: 'Hakediş', icon: IconCoin, group: 'Yönetim', roles: ['admin', 'mudur'] },
   { href: '/categories', label: 'Kategoriler', icon: IconTag, group: 'Sistem', roles: ['admin', 'mudur'] },
   { href: '/users', label: 'Kullanıcılar', icon: IconUsers, group: 'Sistem', roles: ['admin'] },
   { href: '/settings', label: 'Ayarlar', icon: IconSettings, group: 'Sistem', roles: ['admin', 'mudur'] },
