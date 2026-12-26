@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
+import UpdateNotifier from '@/components/UpdateNotifier';
 
 export const metadata: Metadata = {
   title: 'Çalışkan Çanta — Satış Paneli',
@@ -29,7 +30,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link rel="manifest" href="/manifest.json" />
         <meta name="theme-color" content="#E85D04" />
       </head>
-      <body>{children}</body>
+      <body>{children}<UpdateNotifier /></body>
     </html>
   );
 }
