@@ -1,7 +1,7 @@
 'use client';
 import { useState, useEffect, useCallback } from 'react';
 import {
-  collection, getDocs, addDoc, serverTimestamp, query, orderBy, where,
+  collection, getDocs, addDoc, serverTimestamp, query, where,
   Timestamp,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
@@ -56,31 +56,28 @@ export default function HakedisPage() {
   const [payNote, setPayNote] = useState('');
   const [paySaving, setPaySaving] = useState(false);
 
-  if (role !== 'admin' && role !== 'mudur') {
-    return <div style={{ padding: 32, color: 'var(--text-2)' }}>Bu sayfaya erişim yetkiniz yok.</div>;
-  }
-
   const monthKey = `${year}-${String(month).padStart(2, '0')}`;
 
   useEffect(() => {
+    if (role !== 'admin' && role !== 'mudur') return;
     getDocs(collection(db, 'users')).then(snap => {
       const list = snap.docs.map(d => ({ id: d.id, ...d.data() } as AppUser)).filter(u => u.role !== 'atolye' && u.active !== false);
       setSaticilar(list);
       if (list.length > 0) setSelectedSatici(list[0].id!);
     });
-  }, []);
+  }, [role]);
 
   const load = useCallback(async () => {
-    if (!selectedSatici) return;
+    if (!selectedSatici || (role !== 'admin' && role !== 'mudur')) return;
     setLoading(true);
     const start = new Date(year, month - 1, 1);
     const end = new Date(year, month, 1);
 
     const [salesSnap, onlineSnap, prodSnap, paySnap] = await Promise.all([
-      getDocs(query(collection(db, 'sales'), where('saticiId', '==', selectedSatici), orderBy('date', 'desc'))),
-      getDocs(query(collection(db, 'online_sales'), where('saticiId', '==', selectedSatici), orderBy('date', 'desc'))),
-      getDocs(query(collection(db, 'production_orders'), where('saticiId', '==', selectedSatici), orderBy('createdAt', 'desc'))),
-      getDocs(query(collection(db, 'hakedis_payments'), where('saticiId', '==', selectedSatici), where('month', '==', monthKey), orderBy('date', 'desc'))),
+      getDocs(query(collection(db, 'sales'), where('saticiId', '==', selectedSatici))),
+      getDocs(query(collection(db, 'online_sales'), where('saticiId', '==', selectedSatici))),
+      getDocs(query(collection(db, 'production_orders'), where('saticiId', '==', selectedSatici))),
+      getDocs(query(collection(db, 'hakedis_payments'), where('saticiId', '==', selectedSatici), where('month', '==', monthKey))),
     ]);
 
     const result: Row[] = [];
@@ -118,7 +115,7 @@ export default function HakedisPage() {
     setRows(result);
     setPayments(paySnap.docs.map(d => ({ id: d.id, ...d.data() } as HakedisPayment)));
     setLoading(false);
-  }, [selectedSatici, year, month, monthKey]);
+  }, [selectedSatici, year, month, monthKey, role]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -148,6 +145,10 @@ export default function HakedisPage() {
 
   function prevMonth() { if (month === 1) { setYear(y => y - 1); setMonth(12); } else setMonth(m => m - 1); }
   function nextMonth() { if (month === 12) { setYear(y => y + 1); setMonth(1); } else setMonth(m => m + 1); }
+
+  if (role !== 'admin' && role !== 'mudur') {
+    return <div style={{ padding: 32, color: 'var(--text-2)' }}>Bu sayfaya erişim yetkiniz yok.</div>;
+  }
 
   const totalHakedis = rows.reduce((s, r) => s + r.hakedis, 0);
   const totalPaid = payments.reduce((s, p) => s + p.amount, 0);
