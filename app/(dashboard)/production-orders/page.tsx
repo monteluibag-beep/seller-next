@@ -57,6 +57,13 @@ export default function ProductionOrdersPage() {
   const [deleteConfirm, setDeleteConfirm] = useState<ProductionOrder | null>(null);
   const [deleting, setDeleting] = useState(false);
 
+  // Revize modal state
+  const [revizeOpen, setRevizeOpen] = useState(false);
+  const [revizeOrder, setRevizeOrder] = useState<ProductionOrder | null>(null);
+  const [revizeItems, setRevizeItems] = useState<{ productId: string; actualQty: number }[]>([]);
+  const [revizeSaleAmount, setRevizeSaleAmount] = useState('');
+  const [revizeSaving, setRevizeSaving] = useState(false);
+
   // Atölye atama modal state
   const [assignOpen, setAssignOpen] = useState(false);
   const [assignOrder, setAssignOrder] = useState<ProductionOrder | null>(null);
@@ -190,6 +197,36 @@ export default function ProductionOrdersPage() {
     setOrders(prev => prev.map(o => o.id === order.id ? { ...o, status: next } : o));
   }
 
+  function openRevize(order: ProductionOrder) {
+    setRevizeOrder(order);
+    setRevizeItems(order.items.map(i => ({ productId: i.productId, actualQty: i.actualQty ?? i.qty })));
+    setRevizeSaleAmount(String(order.saleAmount || order.totalAmount || ''));
+    setRevizeOpen(true);
+  }
+
+  async function saveRevize() {
+    if (!revizeOrder) return;
+    setRevizeSaving(true);
+    try {
+      const updatedItems = revizeOrder.items.map(item => {
+        const r = revizeItems.find(x => x.productId === item.productId);
+        return r ? { ...item, actualQty: r.actualQty } : item;
+      });
+      await updateDoc(doc(db, 'production_orders', revizeOrder.id!), {
+        items: updatedItems,
+        saleAmount: parseFloat(revizeSaleAmount) || revizeOrder.saleAmount || revizeOrder.totalAmount,
+      });
+      setOrders(prev => prev.map(o => o.id === revizeOrder.id
+        ? { ...o, items: updatedItems, saleAmount: parseFloat(revizeSaleAmount) || o.saleAmount }
+        : o
+      ));
+      setRevizeOpen(false);
+      setRevizeOrder(null);
+    } finally {
+      setRevizeSaving(false);
+    }
+  }
+
   function openAssign(order: ProductionOrder) {
     setAssignOrder(order);
     const totalQty = order.items.reduce((s, i) => s + i.qty, 0);
@@ -255,6 +292,17 @@ export default function ProductionOrdersPage() {
           </button>
         )}
       </div>
+
+      {/* Mobil FAB */}
+      {(role === 'admin' || role === 'mudur' || role === 'sales') && (
+        <button
+          onClick={() => { resetForm(); setOpen(true); }}
+          className="mob-fab"
+          aria-label="Yeni Sipariş"
+        >
+          <IconPlus size={22} />
+        </button>
+      )}
 
       <div className="page-content">
         {orders.length === 0 ? (
@@ -604,18 +652,39 @@ export default function ProductionOrdersPage() {
             {/* Ürünler */}
             <div style={{ marginBottom: 16 }}>
               <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: .5, marginBottom: 8 }}>Ürünler</div>
-              {detailOrder.items.map((item, i) => (
-                <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 0', borderBottom: '1px solid var(--border)', fontSize: 13 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    {item.photo
-                      ? <img src={item.photo} alt="" style={{ width: 32, height: 32, borderRadius: 5, objectFit: 'cover', border: '1px solid var(--border)' }} />
-                      : <div style={{ width: 32, height: 32, borderRadius: 5, background: 'var(--border)' }} />
-                    }
-                    <span>{item.qty}× {item.productName}</span>
+              {detailOrder.items.map((item, i) => {
+                const diff = item.actualQty != null ? item.actualQty - item.qty : 0;
+                return (
+                  <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '7px 0', borderBottom: '1px solid var(--border)', fontSize: 13 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      {item.photo
+                        ? <img src={item.photo} alt="" style={{ width: 32, height: 32, borderRadius: 5, objectFit: 'cover', border: '1px solid var(--border)' }} />
+                        : <div style={{ width: 32, height: 32, borderRadius: 5, background: 'var(--border)' }} />
+                      }
+                      <div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <span>{item.qty}× {item.productName}</span>
+                          {item.actualQty != null && item.actualQty !== item.qty && (
+                            <span style={{
+                              fontSize: 11, fontWeight: 700, padding: '1px 7px', borderRadius: 10,
+                              background: diff > 0 ? 'rgba(16,185,129,.15)' : 'rgba(239,68,68,.12)',
+                              color: diff > 0 ? '#10b981' : '#DC2626',
+                            }}>
+                              {diff > 0 ? `+${diff} fazla` : `${diff} eksik`}
+                            </span>
+                          )}
+                        </div>
+                        {item.actualQty != null && item.actualQty !== item.qty && (
+                          <div style={{ fontSize: 11, color: 'var(--text-3)' }}>
+                            Fiili: {item.actualQty} adet
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                    {item.printOption && <span style={{ color: 'var(--text-3)', fontSize: 12 }}>{item.printOption}{item.printCost ? ` +₺${item.printCost.toLocaleString('tr-TR')}` : ''}</span>}
                   </div>
-                  {item.printOption && <span style={{ color: 'var(--text-3)', fontSize: 12 }}>{item.printOption}{item.printCost ? ` +₺${item.printCost.toLocaleString('tr-TR')}` : ''}</span>}
-                </div>
-              ))}
+                );
+              })}
             </div>
 
             {/* Tutar özeti */}
@@ -663,6 +732,14 @@ export default function ProductionOrdersPage() {
               ) : <span />}
               <div style={{ display: 'flex', gap: 10 }}>
                 <button className="btn btn-secondary" onClick={() => setDetailId(null)}>Kapat</button>
+                {canAdvance && (
+                  <button
+                    onClick={() => openRevize(detailOrder)}
+                    style={{ background: 'rgba(16,185,129,.1)', border: '1px solid rgba(16,185,129,.25)', borderRadius: 8, padding: '7px 14px', cursor: 'pointer', color: '#10b981', fontWeight: 600, fontSize: 13, display: 'flex', alignItems: 'center', gap: 6 }}
+                  >
+                    ✂️ Revize Et
+                  </button>
+                )}
                 {canAdvance && workers.length > 0 && (
                   <button
                     onClick={() => openAssign(detailOrder)}
@@ -677,6 +754,106 @@ export default function ProductionOrdersPage() {
                   </button>
                 )}
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Revize modal */}
+      {revizeOpen && revizeOrder && (
+        <div className="modal-overlay">
+          <div className="modal-box" style={{ maxWidth: 480 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 }}>
+              <div>
+                <h3 style={{ fontSize: 16, fontWeight: 700 }}>Üretim Revizyonu</h3>
+                <div style={{ fontSize: 12, color: 'var(--text-3)', fontFamily: 'monospace', marginTop: 2 }}>{revizeOrder.orderNo}</div>
+              </div>
+              <button onClick={() => setRevizeOpen(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#aaa' }}><IconX size={20} /></button>
+            </div>
+
+            <div style={{ fontSize: 12, color: 'var(--text-3)', marginBottom: 14 }}>
+              Kumaş kesiminden fazla çıkan adetleri girin. Sipariş adedinden fazla veya eksik üretim varsa kaydedilir.
+            </div>
+
+            {/* Her ürün için fiili adet */}
+            <div style={{ marginBottom: 16 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr auto auto', gap: '6px 10px', alignItems: 'center', marginBottom: 8 }}>
+                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase' }}>Ürün</div>
+                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase', textAlign: 'center' }}>Sipariş</div>
+                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase', textAlign: 'center' }}>Fiili Adet</div>
+              </div>
+              {revizeOrder.items.map((item, i) => {
+                const r = revizeItems.find(x => x.productId === item.productId);
+                const actual = r?.actualQty ?? item.qty;
+                const diff = actual - item.qty;
+                return (
+                  <div key={i} style={{ display: 'grid', gridTemplateColumns: '1fr auto auto', gap: '6px 10px', alignItems: 'center', padding: '8px 0', borderBottom: '1px solid var(--border)' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                      {item.photo && <img src={item.photo} alt="" style={{ width: 28, height: 28, borderRadius: 4, objectFit: 'cover', border: '1px solid var(--border)', flexShrink: 0 }} />}
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.productName}</div>
+                        {diff !== 0 && (
+                          <div style={{ fontSize: 11, fontWeight: 700, color: diff > 0 ? '#10b981' : '#DC2626' }}>
+                            {diff > 0 ? `+${diff} fazla` : `${diff} eksik`}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                    <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-3)', textAlign: 'center', minWidth: 36 }}>
+                      {item.qty}
+                    </div>
+                    <input
+                      type="number" min={0}
+                      value={actual}
+                      onFocus={e => e.target.select()}
+                      onChange={e => setRevizeItems(prev => prev.map(x =>
+                        x.productId === item.productId ? { ...x, actualQty: parseInt(e.target.value) || 0 } : x
+                      ))}
+                      style={{
+                        width: 64, height: 36, border: `2px solid ${diff > 0 ? '#10b981' : diff < 0 ? '#DC2626' : 'var(--border)'}`,
+                        borderRadius: 8, background: 'var(--bg)', color: 'var(--text-1)',
+                        fontSize: 15, fontWeight: 700, textAlign: 'center', outline: 'none',
+                        transition: 'border-color .15s',
+                      }}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Toplam özet */}
+            {(() => {
+              const orderedTotal = revizeOrder.items.reduce((s, i) => s + i.qty, 0);
+              const actualTotal = revizeItems.reduce((s, r) => s + r.actualQty, 0);
+              const totalDiff = actualTotal - orderedTotal;
+              return totalDiff !== 0 ? (
+                <div style={{ background: totalDiff > 0 ? 'rgba(16,185,129,.08)' : 'rgba(239,68,68,.07)', border: `1px solid ${totalDiff > 0 ? 'rgba(16,185,129,.25)' : 'rgba(239,68,68,.2)'}`, borderRadius: 8, padding: '8px 14px', marginBottom: 14, display: 'flex', justifyContent: 'space-between', fontSize: 13, fontWeight: 600, color: totalDiff > 0 ? '#10b981' : '#DC2626' }}>
+                  <span>Toplam fark</span>
+                  <span>{totalDiff > 0 ? `+${totalDiff}` : totalDiff} adet</span>
+                </div>
+              ) : null;
+            })()}
+
+            {/* Revize satış tutarı */}
+            <div className="form-group" style={{ marginBottom: 18 }}>
+              <label className="form-label">Revize Satış Tutarı (₺)</label>
+              <input
+                className="form-input"
+                type="number" min={0} step="0.01"
+                value={revizeSaleAmount}
+                onChange={e => setRevizeSaleAmount(e.target.value)}
+                placeholder="Yeni toplam tutar"
+              />
+              <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 4 }}>
+                Mevcut: ₺{(revizeOrder.saleAmount || revizeOrder.totalAmount || 0).toLocaleString('tr-TR')}
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+              <button className="btn btn-secondary" onClick={() => setRevizeOpen(false)} disabled={revizeSaving}>İptal</button>
+              <button className="btn btn-primary" onClick={saveRevize} disabled={revizeSaving}>
+                {revizeSaving ? 'Kaydediliyor...' : 'Revizyonu Kaydet'}
+              </button>
             </div>
           </div>
         </div>

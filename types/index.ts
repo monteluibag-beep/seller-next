@@ -61,6 +61,7 @@ export interface ProductionOrderItem {
   productName: string;
   photo?: string;
   qty: number;
+  actualQty?: number;
   printOption?: string;
   printCost?: number;
 }
