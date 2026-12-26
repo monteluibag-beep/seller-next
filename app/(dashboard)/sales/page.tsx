@@ -728,7 +728,7 @@ export default function SalesPage() {
                               <IconScan size={13} /> Sevki Onayla
                             </button>
                           )}
-                          {role === 'admin' && (
+                          {(role === 'admin' || s.by === user?.email?.split('@')[0]) && (
                             <button className="btn btn-sm" onClick={() => { setDeleteConfirm(s); setRestoreStock(true); }} style={{ background: 'rgba(248,113,113,.1)', color: '#F87171', padding: '0 10px' }} title="Satışı sil">
                               <IconTrash size={13} />
                             </button>

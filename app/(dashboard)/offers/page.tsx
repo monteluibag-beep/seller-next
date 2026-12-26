@@ -30,7 +30,7 @@ function getDiscount(qty: number, discounts = DEFAULT_DISCOUNTS): number {
 }
 
 export default function OffersPage() {
-  const { user } = useAuth();
+  const { user, role } = useAuth();
   const { rates } = useRates();
   const router = useRouter();
   const [offers, setOffers] = useState<Offer[]>([]);
@@ -628,7 +628,9 @@ export default function OffersPage() {
                               <IconBuildingFactory2 size={13} />
                             </button>
                           )}
-                          <button className="btn btn-sm" style={{ background: 'rgba(239,68,68,.1)', color: '#F87171' }} onClick={() => removeOffer(o.id!)} title="Teklifi Sil"><IconTrash size={13} /></button>
+                          {(role === 'admin' || role === 'mudur') && (
+                            <button className="btn btn-sm" style={{ background: 'rgba(239,68,68,.1)', color: '#F87171' }} onClick={() => removeOffer(o.id!)} title="Teklifi Sil"><IconTrash size={13} /></button>
+                          )}
                         </div>
                       </td>
                     </tr>
