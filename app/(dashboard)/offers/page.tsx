@@ -11,7 +11,7 @@ import { useRates } from '@/hooks/useRates';
 import {
   IconPlus, IconX, IconTrash, IconSearch, IconCheck, IconFileText,
   IconBrandWhatsapp, IconMail, IconPrinter, IconChevronDown,
-  IconTrendingUp, IconLoader2, IconUserCheck, IconEdit, IconBuildingFactory2,
+  IconTrendingUp, IconLoader2, IconUserCheck, IconEdit, IconBuildingFactory2, IconAlertTriangle,
 } from '@tabler/icons-react';
 import { generateOfferHtml } from '@/lib/offerPdf';
 import Pagination from '@/components/Pagination';
@@ -65,6 +65,9 @@ export default function OffersPage() {
   const [selectedOfferOptions, setSelectedOfferOptions] = useState<Record<string, boolean>>({});
   const [offerOptionPrices, setOfferOptionPrices] = useState<Record<string, string>>({});
   const [offerOptsOpen, setOfferOptsOpen] = useState(false);
+  // Üretime gönder modal
+  const [prodModal, setProdModal] = useState<Offer | null>(null);
+  const [prodPrepayment, setProdPrepayment] = useState('');
 
   useEffect(() => { load(); loadProducts(); loadSettings(); }, []);
 
@@ -279,10 +282,18 @@ export default function OffersPage() {
   }
   async function reject(id: string) { await updateDoc(doc(db, 'offers', id), { status: 'rejected' }); load(); }
 
-  async function sendToProduction(offer: Offer) {
+  function sendToProduction(offer: Offer) {
+    const prepRate = settings?.prepaymentRate ?? 30;
+    const suggested = (offer.total * prepRate / 100).toFixed(0);
+    setProdPrepayment(suggested);
+    setProdModal(offer);
+  }
+
+  async function confirmSendToProduction() {
+    if (!prodModal) return;
     const now = new Date();
     const orderNo = `ÜS-${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}-${String(now.getHours()).padStart(2,'0')}${String(now.getMinutes()).padStart(2,'0')}`;
-    const items = offer.items.map(i => ({
+    const orderItems = prodModal.items.map(i => ({
       productId: i.productId,
       productName: i.name,
       photo: (i as OfferItem & { photo?: string }).photo || null,
@@ -293,21 +304,23 @@ export default function OffersPage() {
     }));
     await addDoc(collection(db, 'production_orders'), {
       orderNo,
-      customer: offer.customer,
+      customer: prodModal.customer,
       firmName: null,
-      items,
+      items: orderItems,
       totalAmount: 0,
-      saleAmount: offer.total || null,
+      saleAmount: prodModal.total || null,
       kdvRate: null,
       shippingCost: null,
       saticiId: null,
       saticiName: null,
-      paidAmount: 0,
+      paidAmount: parseFloat(prodPrepayment) || 0,
       status: 'new',
-      note: `Teklif #${offer.no} üzerinden oluşturuldu.`,
+      note: `Teklif #${prodModal.no} üzerinden oluşturuldu.`,
       createdBy: user?.displayName || user?.email || 'Bilinmiyor',
       createdAt: serverTimestamp(),
     });
+    setProdModal(null);
+    setProdPrepayment('');
     router.push('/production-orders');
   }
   async function removeOffer(id: string) {
@@ -1182,6 +1195,48 @@ export default function OffersPage() {
                   <IconBuildingFactory2 size={14} /> Üretime Gönder
                 </button>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+      {/* ══════════════ ÜRETİME GÖNDER MODAL ══════════════ */}
+      {prodModal && (
+        <div className="modal-overlay">
+          <div className="modal-box" style={{ maxWidth: 420 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+              <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0 }}>Üretime Gönder</h3>
+              <button onClick={() => { setProdModal(null); setProdPrepayment(''); }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#aaa' }}><IconX size={20} /></button>
+            </div>
+            <div style={{ background: 'var(--surface-2)', borderRadius: 10, padding: '12px 14px', marginBottom: 16, fontSize: 13 }}>
+              <div style={{ fontWeight: 700, marginBottom: 4 }}>{prodModal.customer}</div>
+              <div style={{ color: 'var(--text-3)', fontSize: 11, marginBottom: 8 }}>Teklif #{prodModal.no} · Toplam: ₺{prodModal.total.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ color: 'var(--text-2)' }}>Önerilen ön ödeme (%{settings?.prepaymentRate ?? 30})</span>
+                <strong style={{ color: '#E85D04' }}>₺{((prodModal.total * (settings?.prepaymentRate ?? 30)) / 100).toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</strong>
+              </div>
+            </div>
+            <div className="form-group">
+              <label className="form-label">Alınan Ön Ödeme (₺)</label>
+              <input
+                className="form-input"
+                inputMode="decimal"
+                value={prodPrepayment}
+                onChange={e => setProdPrepayment(e.target.value)}
+                onFocus={e => e.target.select()}
+                placeholder="0,00"
+              />
+              {parseFloat(prodPrepayment) > 0 && parseFloat(prodPrepayment) < (prodModal.total * (settings?.prepaymentRate ?? 30) / 100) && (
+                <div style={{ marginTop: 6, fontSize: 12, color: '#d97706', display: 'flex', alignItems: 'center', gap: 5 }}>
+                  <IconAlertTriangle size={13} />
+                  Girilen tutar, önerilen ön ödemeden düşük.
+                </div>
+              )}
+            </div>
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 4 }}>
+              <button className="btn btn-secondary" onClick={() => { setProdModal(null); setProdPrepayment(''); }}>İptal</button>
+              <button className="btn btn-primary" onClick={confirmSendToProduction} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <IconBuildingFactory2 size={15} /> Üretime Gönder
+              </button>
             </div>
           </div>
         </div>
