@@ -231,12 +231,19 @@ export default function ProductionOrdersPage() {
         const r = revizeItems.find(x => x.productId === item.productId);
         return r ? { ...item, actualQty: r.actualQty } : item;
       });
+      // birim fiyat hesabı: orijinal tutar / orijinal toplam adet
+      const origQty = revizeOrder.items.reduce((s, i) => s + i.qty, 0);
+      const origAmount = revizeOrder.saleAmount || revizeOrder.totalAmount || 0;
+      const unitPrice = origQty > 0 ? origAmount / origQty : 0;
+      const newQty = revizeItems.reduce((s, r) => s + r.actualQty, 0);
+      const autoAmount = unitPrice > 0 ? Math.round(unitPrice * newQty) : 0;
+      const finalSaleAmount = parseFloat(revizeSaleAmount) || autoAmount || origAmount;
       await updateDoc(doc(db, 'production_orders', revizeOrder.id!), {
         items: updatedItems,
-        saleAmount: parseFloat(revizeSaleAmount) || revizeOrder.saleAmount || revizeOrder.totalAmount,
+        saleAmount: finalSaleAmount,
       });
       setOrders(prev => prev.map(o => o.id === revizeOrder.id
-        ? { ...o, items: updatedItems, saleAmount: parseFloat(revizeSaleAmount) || o.saleAmount }
+        ? { ...o, items: updatedItems, saleAmount: finalSaleAmount }
         : o
       ));
       setRevizeOpen(false);
