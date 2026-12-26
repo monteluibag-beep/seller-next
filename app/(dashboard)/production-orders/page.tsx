@@ -5,6 +5,7 @@ import {
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/hooks/useAuth';
+import { useRates } from '@/hooks/useRates';
 import type { Product, ProductionOrder, ProductionOrderStatus, ProductionOrderItem, MainSettings, AppUser } from '@/types';
 import {
   IconPlus, IconX, IconCheck, IconChevronRight, IconSearch, IconPackage, IconAlertTriangle, IconTrash, IconBuildingFactory2,
@@ -45,6 +46,7 @@ function genOrderNo(): string {
 
 export default function ProductionOrdersPage() {
   const { user, role } = useAuth();
+  const { rates } = useRates();
   const [orders, setOrders] = useState<ProductionOrder[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [workers, setWorkers] = useState<AppUser[]>([]);
@@ -176,6 +178,10 @@ export default function ProductionOrdersPage() {
         items: orderItems,
         totalAmount: items.reduce((s, i) => s + i.printCost, 0),
         saleAmount: saleAmountNum || null,
+        saleAmountUSD: saleAmountNum && (rates['USD'] as number) > 0 ? parseFloat((saleAmountNum / (rates['USD'] as number)).toFixed(2)) : null,
+        saleAmountEUR: saleAmountNum && (rates['EUR'] as number) > 0 ? parseFloat((saleAmountNum / (rates['EUR'] as number)).toFixed(2)) : null,
+        rateUSD: (rates['USD'] as number) || null,
+        rateEUR: (rates['EUR'] as number) || null,
         kdvRate: kdvRate || null,
         shippingCost: parseFloat(orderShipping) || null,
         saticiId: saticilar.find(s => s.id === orderSaticiId)?.id || null,

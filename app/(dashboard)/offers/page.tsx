@@ -237,11 +237,18 @@ export default function OffersPage() {
       }));
       const totalTRY = parseFloat(toTRY(total).toFixed(2));
 
+      const rateUSD = rates['USD'] as number;
+      const rateEUR = rates['EUR'] as number;
+      const totalUSD = rateUSD > 0 ? parseFloat((totalTRY / rateUSD).toFixed(2)) : null;
+      const totalEUR = rateEUR > 0 ? parseFloat((totalTRY / rateEUR).toFixed(2)) : null;
+
       if (editingOffer) {
         await updateDoc(doc(db, 'offers', editingOffer.id!), {
           customer, note,
           items: itemsToSave,
           total: totalTRY,
+          totalUSD, totalEUR,
+          rateUSD, rateEUR,
           kdvRate: editKdv > 0 ? editKdv : null,
           currency, exchangeRate: currency !== 'TRY' ? rates[currency as keyof typeof rates] : 1,
           discountEnabled, discountRate,
@@ -254,6 +261,8 @@ export default function OffersPage() {
           by: user?.displayName || user?.email?.split('@')[0] || 'admin',
           items: itemsToSave,
           total: totalTRY,
+          totalUSD, totalEUR,
+          rateUSD, rateEUR,
           kdvRate: editKdv > 0 ? editKdv : null,
           currency, exchangeRate: currency !== 'TRY' ? rates[currency as keyof typeof rates] : 1,
           discountEnabled, discountRate,
@@ -912,9 +921,24 @@ export default function OffersPage() {
                             <td>
                               {discountEnabled
                                 ? <span style={{ fontWeight: 700, color: 'var(--text-1)' }}>{sym}{item.finalPrice.toFixed(2)}</span>
-                                : <input inputMode="decimal" min={0} value={item.finalPrice}
-                                    onChange={e => setFinalPrice(item.productId, parseFloat(e.target.value.replace(',', '.')) || 0)}
-                                    style={{ width: 90, padding: '4px 8px', background: 'var(--surface-3)', border: '1px solid var(--or)', borderRadius: 6, fontSize: 13, color: 'var(--text-1)', fontWeight: 600 }} />
+                                : (() => {
+                                    const disc = getDiscount(item.qty, settings?.discounts ?? DEFAULT_DISCOUNTS);
+                                    const suggested = disc > 0 ? item.listPrice * (1 - disc / 100) : 0;
+                                    return (
+                                      <div>
+                                        <input inputMode="decimal" min={0} value={item.finalPrice}
+                                          onChange={e => setFinalPrice(item.productId, parseFloat(e.target.value.replace(',', '.')) || 0)}
+                                          style={{ width: 90, padding: '4px 8px', background: 'var(--surface-3)', border: '1px solid var(--or)', borderRadius: 6, fontSize: 13, color: 'var(--text-1)', fontWeight: 600 }} />
+                                        {suggested > 0 && (
+                                          <div style={{ fontSize: 10, color: '#16a34a', marginTop: 2, cursor: 'pointer', whiteSpace: 'nowrap' }}
+                                            onClick={() => setFinalPrice(item.productId, suggested)}
+                                            title="Tavsiye fiyatı uygula">
+                                            Tavsiye: {sym}{suggested.toFixed(2)} (%{disc})
+                                          </div>
+                                        )}
+                                      </div>
+                                    );
+                                  })()
                               }
                             </td>
                             <td>
@@ -966,10 +990,25 @@ export default function OffersPage() {
                             </div>
                             {discountEnabled
                               ? <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--text-1)', padding: '6px 0' }}>{sym}{item.finalPrice.toFixed(2)}</div>
-                              : <input inputMode="decimal" min={0} value={item.finalPrice}
-                                  onChange={e => setFinalPrice(item.productId, parseFloat(e.target.value.replace(',', '.')) || 0)}
-                                  onFocus={e => e.target.select()}
-                                  style={{ width: '100%', padding: '6px 8px', background: 'var(--surface-3)', border: '1px solid var(--or)', borderRadius: 6, fontSize: 14, color: 'var(--text-1)', fontWeight: 600 }} />
+                              : (() => {
+                                  const disc = getDiscount(item.qty, settings?.discounts ?? DEFAULT_DISCOUNTS);
+                                  const suggested = disc > 0 ? item.listPrice * (1 - disc / 100) : 0;
+                                  return (
+                                    <div>
+                                      <input inputMode="decimal" min={0} value={item.finalPrice}
+                                        onChange={e => setFinalPrice(item.productId, parseFloat(e.target.value.replace(',', '.')) || 0)}
+                                        onFocus={e => e.target.select()}
+                                        style={{ width: '100%', padding: '6px 8px', background: 'var(--surface-3)', border: '1px solid var(--or)', borderRadius: 6, fontSize: 14, color: 'var(--text-1)', fontWeight: 600 }} />
+                                      {suggested > 0 && (
+                                        <div style={{ fontSize: 10, color: '#16a34a', marginTop: 3, cursor: 'pointer' }}
+                                          onClick={() => setFinalPrice(item.productId, suggested)}
+                                          title="Tavsiye fiyatı uygula">
+                                          Tavsiye: {sym}{suggested.toFixed(2)} (%{disc})
+                                        </div>
+                                      )}
+                                    </div>
+                                  );
+                                })()
                             }
                           </div>
                           <div>
