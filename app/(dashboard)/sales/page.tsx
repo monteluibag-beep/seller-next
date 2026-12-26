@@ -75,6 +75,7 @@ export default function SalesPage() {
   const [salePage, setSalePage] = useState(1);
   const SALE_PAGE_SIZE = 20;
   const [irsaliyeMode, setIrsaliyeMode] = useState(false);
+  const [detailKdv, setDetailKdv] = useState<number>(0);
   // Satış silme
   const [deleteConfirm, setDeleteConfirm] = useState<Sale | null>(null);
   const [restoreStock, setRestoreStock] = useState(true);
@@ -1184,9 +1185,42 @@ export default function SalesPage() {
                 ))}
               </tbody>
             </table>
-            <div style={{ textAlign: 'right', fontWeight: 800, fontSize: 18 }}>
-              Toplam: ₺{detailSale.total.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}
-            </div>
+            {/* KDV hesaplama */}
+            {(() => {
+              const kdvAmt = detailKdv > 0 ? detailSale.total * detailKdv / 100 : 0;
+              const gross = detailSale.total + kdvAmt;
+              return (
+                <div style={{ background: 'var(--surface-2)', borderRadius: 10, padding: '12px 14px', marginTop: 12 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                    <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-2)' }}>KDV Hesapla</span>
+                    <div style={{ display: 'flex', gap: 6 }}>
+                      {[0, 1, 10, 20].map(r => (
+                        <button key={r} onClick={() => setDetailKdv(r)} style={{
+                          padding: '4px 10px', borderRadius: 6, border: '1px solid', cursor: 'pointer', fontSize: 12, fontWeight: 700,
+                          borderColor: detailKdv === r ? '#6366f1' : 'var(--border)',
+                          background: detailKdv === r ? '#6366f115' : 'transparent',
+                          color: detailKdv === r ? '#6366f1' : 'var(--text-3)',
+                        }}>{r === 0 ? 'Yok' : `%${r}`}</button>
+                      ))}
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 4 }}>
+                    <span style={{ color: 'var(--text-2)' }}>KDV Hariç</span>
+                    <strong>₺{detailSale.total.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</strong>
+                  </div>
+                  {detailKdv > 0 && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 4 }}>
+                      <span style={{ color: '#6366f1' }}>KDV (%{detailKdv})</span>
+                      <strong style={{ color: '#6366f1' }}>+₺{kdvAmt.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</strong>
+                    </div>
+                  )}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid var(--border)', paddingTop: 8, marginTop: 4 }}>
+                    <span style={{ fontWeight: 700 }}>KDV Dahil Toplam</span>
+                    <strong style={{ fontSize: 16, color: 'var(--or)' }}>₺{gross.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</strong>
+                  </div>
+                </div>
+              );
+            })()}
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16, flexWrap: 'wrap' }}>
               <button className="btn btn-secondary" onClick={() => setDetailId(null)}>Kapat</button>
               <button className="btn btn-secondary" onClick={() => openIrsaliyePDF(detailSale)}>
@@ -1195,7 +1229,12 @@ export default function SalesPage() {
               <button className="btn btn-secondary" onClick={() => {
                 const lines = detailSale.items.map(i => `• ${i.name} - ${i.qty} adet × ₺${i.price.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} = ₺${(i.price * i.qty).toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`).join('\n');
                 const totalQtyWa = detailSale.items.reduce((s, i) => s + i.qty, 0);
-                const msg = `📋 *Toptan Satış - Fatura Bilgisi*\n\n👤 Müşteri: ${detailSale.customer}\n📅 Tarih: ${formatDate(detailSale.date)}\n\n📦 Ürünler:\n${lines}\n\n📊 Toplam Adet: ${totalQtyWa}\n\n💰 KDV Hariç Toplam: ₺${detailSale.total.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}\n_(Toptan satış tutarları KDV hariçtir. KDV ayrıca uygulanır.)_`;
+                const kdvAmtWa = detailKdv > 0 ? detailSale.total * detailKdv / 100 : 0;
+                const grossWa = detailSale.total + kdvAmtWa;
+                const kdvLine = detailKdv > 0
+                  ? `\n🧾 KDV (%${detailKdv}): ₺${kdvAmtWa.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}\n✅ KDV Dahil Toplam: ₺${grossWa.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`
+                  : `\n_(KDV uygulanmamıştır.)_`;
+                const msg = `📋 *Toptan Satış - Fatura Bilgisi*\n\n👤 Müşteri: ${detailSale.customer}\n📅 Tarih: ${formatDate(detailSale.date)}\n\n📦 Ürünler:\n${lines}\n\n📊 Toplam Adet: ${totalQtyWa}\n\n💰 KDV Hariç Toplam: ₺${detailSale.total.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}${kdvLine}`;
                 window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
               }} style={{ background: '#25D366', color: '#fff', border: 'none' }}>
                 💬 Muhasebe

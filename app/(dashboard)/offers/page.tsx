@@ -68,6 +68,7 @@ export default function OffersPage() {
   // Üretime gönder modal
   const [prodModal, setProdModal] = useState<Offer | null>(null);
   const [prodPrepayment, setProdPrepayment] = useState('');
+  const [viewKdv, setViewKdv] = useState<number>(0);
 
   useEffect(() => { load(); loadProducts(); loadSettings(); }, []);
 
@@ -1175,12 +1176,59 @@ export default function OffersPage() {
                 })}
               </tbody>
             </table>
-            <div style={{ textAlign: 'right', fontWeight: 800, fontSize: 18, marginBottom: 16 }}>
-              {CURRENCY_SYMBOLS[(viewOffer as Offer & {currency?: Currency}).currency ?? 'TRY']}{viewOffer.total.toFixed(2)}
-            </div>
+            {/* KDV hesaplama */}
+            {(() => {
+              const sym = CURRENCY_SYMBOLS[(viewOffer as Offer & {currency?: Currency}).currency ?? 'TRY'] ?? '₺';
+              const kdvAmt = viewKdv > 0 ? viewOffer.total * viewKdv / 100 : 0;
+              const gross = viewOffer.total + kdvAmt;
+              return (
+                <div style={{ background: 'var(--surface-2)', borderRadius: 10, padding: '12px 14px', marginBottom: 16 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                    <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-2)' }}>KDV Hesapla</span>
+                    <div style={{ display: 'flex', gap: 6 }}>
+                      {[0, 1, 10, 20].map(r => (
+                        <button key={r} onClick={() => setViewKdv(r)} style={{
+                          padding: '4px 10px', borderRadius: 6, border: '1px solid', cursor: 'pointer', fontSize: 12, fontWeight: 700,
+                          borderColor: viewKdv === r ? '#6366f1' : 'var(--border)',
+                          background: viewKdv === r ? '#6366f115' : 'transparent',
+                          color: viewKdv === r ? '#6366f1' : 'var(--text-3)',
+                        }}>{r === 0 ? 'Yok' : `%${r}`}</button>
+                      ))}
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 4 }}>
+                    <span style={{ color: 'var(--text-2)' }}>KDV Hariç</span>
+                    <strong>{sym}{viewOffer.total.toFixed(2)}</strong>
+                  </div>
+                  {viewKdv > 0 && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 4 }}>
+                      <span style={{ color: '#6366f1' }}>KDV (%{viewKdv})</span>
+                      <strong style={{ color: '#6366f1' }}>+{sym}{kdvAmt.toFixed(2)}</strong>
+                    </div>
+                  )}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid var(--border)', paddingTop: 8, marginTop: 4 }}>
+                    <span style={{ fontWeight: 700 }}>KDV Dahil Toplam</span>
+                    <strong style={{ fontSize: 16, color: 'var(--or)' }}>{sym}{gross.toFixed(2)}</strong>
+                  </div>
+                </div>
+              );
+            })()}
             <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
               <button className="btn btn-secondary btn-sm" onClick={() => { setViewId(null); openPdfPreview(viewOffer); }} disabled={pdfLoading === viewOffer.id}>
                 {pdfLoading === viewOffer.id ? <IconLoader2 size={13} style={{ animation: 'spin 1s linear infinite' }} /> : <IconPrinter size={13} />} PDF Önizle &amp; Paylaş
+              </button>
+              <button className="btn btn-sm" onClick={() => {
+                const sym = CURRENCY_SYMBOLS[(viewOffer as Offer & {currency?: Currency}).currency ?? 'TRY'] ?? '₺';
+                const kdvAmt = viewKdv > 0 ? viewOffer.total * viewKdv / 100 : 0;
+                const gross = viewOffer.total + kdvAmt;
+                const lines = viewOffer.items.map(i => `• ${i.name} - ${i.qty} adet × ${sym}${i.finalPrice.toFixed(2)} = ${sym}${(i.finalPrice * i.qty).toFixed(2)}`).join('\n');
+                const kdvLine = viewKdv > 0
+                  ? `\n🧾 KDV (%${viewKdv}): ${sym}${kdvAmt.toFixed(2)}\n✅ KDV Dahil Toplam: ${sym}${gross.toFixed(2)}`
+                  : `\n_(KDV uygulanmamıştır.)_`;
+                const msg = `📋 *Teklif - Fatura Bilgisi*\n\n👤 Müşteri: ${viewOffer.customer}\n📋 Teklif No: ${viewOffer.no}\n📅 Tarih: ${formatDate(viewOffer.date)}\n\n📦 Ürünler:\n${lines}\n\n💰 KDV Hariç Toplam: ${sym}${viewOffer.total.toFixed(2)}${kdvLine}`;
+                window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+              }} style={{ background: '#25D366', color: '#fff', border: 'none' }}>
+                💬 Muhasebe
               </button>
               {viewOffer.status === 'pending' && (
                 <>

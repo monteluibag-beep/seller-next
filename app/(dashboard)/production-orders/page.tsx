@@ -544,25 +544,24 @@ export default function ProductionOrdersPage() {
               </div>
             </div>
 
-            {/* Tutar özeti + KDV + ön ödeme uyarısı */}
+            {/* KDV seçici — her zaman görünür */}
+            <div className="form-group" style={{ marginBottom: 12 }}>
+              <label className="form-label">KDV Oranı</label>
+              <div style={{ display: 'flex', gap: 8 }}>
+                {[null, 0, 1, 10, 20].map(r => (
+                  <button key={String(r)} type="button" onClick={() => setKdvRate(r)} style={{
+                    flex: 1, padding: '7px 0', borderRadius: 8, border: '1px solid', cursor: 'pointer', fontSize: 13, fontWeight: 700,
+                    borderColor: kdvRate === r ? '#6366f1' : 'var(--border)',
+                    background: kdvRate === r ? '#6366f115' : 'var(--surface-2)',
+                    color: kdvRate === r ? '#6366f1' : 'var(--text-2)',
+                  }}>{r === null ? 'Yok' : `%${r}`}</button>
+                ))}
+              </div>
+            </div>
+
+            {/* Tutar özeti + ön ödeme uyarısı */}
             {saleAmountNum > 0 && (
               <div style={{ marginBottom: 14 }}>
-                {/* KDV seçici */}
-                <div style={{ marginBottom: 10 }}>
-                  <div style={{ fontSize: 10, color: 'var(--text-3)', marginBottom: 6, textTransform: 'uppercase', letterSpacing: .5 }}>KDV Oranı</div>
-                  <select
-                    className="form-input"
-                    value={kdvRate === null ? '' : String(kdvRate)}
-                    onChange={e => setKdvRate(e.target.value === '' ? null : Number(e.target.value))}
-                    style={{ fontSize: 13 }}
-                  >
-                    <option value="">— Seçiniz —</option>
-                    <option value="0">%0 KDV</option>
-                    <option value="1">%1 KDV</option>
-                    <option value="10">%10 KDV</option>
-                    <option value="20">%20 KDV</option>
-                  </select>
-                </div>
                 {kdvRate !== null && kdvRate > 0 && (
                   <div style={{ display: 'flex', gap: 10, marginBottom: 8 }}>
                     <div style={{ flex: 1, background: '#6366f110', border: '1px solid #6366f130', borderRadius: 8, padding: '8px 12px', textAlign: 'center' }}>
