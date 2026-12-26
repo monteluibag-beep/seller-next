@@ -1,13 +1,11 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 
-const POLL_MS = 3 * 60 * 1000; // 3 dakika
-// Bu değer build sırasında sabitlenir (next.config.ts → NEXT_PUBLIC_BUILD_ID)
-const BUILD_ID = process.env.NEXT_PUBLIC_BUILD_ID || '';
+const POLL_MS = 2 * 60 * 1000; // 2 dakika
 
 export default function UpdateBanner() {
   const [show, setShow] = useState(false);
-  const initialId = useRef<string>(BUILD_ID);
+  const seenId = useRef<string | null>(null);
 
   async function checkVersion() {
     try {
@@ -15,10 +13,12 @@ export default function UpdateBanner() {
       if (!res.ok) return;
       const { buildId } = await res.json();
       if (!buildId) return;
-      if (initialId.current && buildId !== initialId.current) setShow(true);
-    } catch {
-      // ağ hatası — sessizce geç
-    }
+      if (seenId.current === null) {
+        seenId.current = buildId; // ilk yükleme — referans al
+      } else if (buildId !== seenId.current) {
+        setShow(true); // yeni deploy algılandı
+      }
+    } catch { /* ağ hatası */ }
   }
 
   useEffect(() => {
