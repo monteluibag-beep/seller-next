@@ -329,7 +329,7 @@ export default function OffersPage() {
       customer: prodModal.customer,
       firmName: null,
       items: orderItems,
-      totalAmount: 0,
+      totalAmount: prodModal.items.reduce((s, i) => s + (i.cost || 0) * i.qty, 0),
       saleAmount: prodModal.total || null,
       kdvRate: (prodModal as Offer & { kdvRate?: number | null }).kdvRate ?? null,
       shippingCost: null,
