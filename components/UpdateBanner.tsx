@@ -11,14 +11,15 @@ export default function UpdateBanner() {
 
   async function checkVersion() {
     try {
-      const res = await fetch('/version.json', { cache: 'no-store' });
+      const res = await fetch('/api/version', { cache: 'no-store' });
       if (!res.ok) return;
-      const { version } = await res.json();
+      const { buildId } = await res.json();
+      if (!buildId) return;
       if (currentVersion.current === null) {
-        currentVersion.current = version;
+        currentVersion.current = buildId;
         return;
       }
-      if (version !== currentVersion.current) setShow(true);
+      if (buildId !== currentVersion.current) setShow(true);
     } catch {
       // ağ hatası — sessizce geç
     }
