@@ -216,6 +216,17 @@ export default function ProductionOrdersPage() {
     setOrders(prev => prev.map(o => o.id === order.id ? { ...o, status: next } : o));
   }
 
+  // revizeItems değişince satış tutarını birim fiyat × fiili adet olarak güncelle
+  useEffect(() => {
+    if (!revizeOrder || revizeItems.length === 0) return;
+    const origQty = revizeOrder.items.reduce((s, i) => s + i.qty, 0);
+    const origAmount = revizeOrder.saleAmount || revizeOrder.totalAmount || 0;
+    const unitPrice = origQty > 0 ? origAmount / origQty : 0;
+    if (unitPrice <= 0) return;
+    const newQty = revizeItems.reduce((s, r) => s + r.actualQty, 0);
+    setRevizeSaleAmount(String(Math.round(unitPrice * newQty)));
+  }, [revizeItems]); // eslint-disable-line react-hooks/exhaustive-deps
+
   function openRevize(order: ProductionOrder) {
     setRevizeOrder(order);
     setRevizeItems(order.items.map(i => ({ productId: i.productId, actualQty: i.actualQty ?? i.qty })));
@@ -231,15 +242,8 @@ export default function ProductionOrdersPage() {
         const r = revizeItems.find(x => x.productId === item.productId);
         return r ? { ...item, actualQty: r.actualQty } : item;
       });
-      // birim fiyat hesabı: orijinal tutar / orijinal toplam adet
-      const origQty = revizeOrder.items.reduce((s, i) => s + i.qty, 0);
       const origAmount = revizeOrder.saleAmount || revizeOrder.totalAmount || 0;
-      const unitPrice = origQty > 0 ? origAmount / origQty : 0;
-      const newQty = revizeItems.reduce((s, r) => s + r.actualQty, 0);
-      const autoAmount = unitPrice > 0 ? Math.round(unitPrice * newQty) : 0;
-      const manualAmount = parseFloat(revizeSaleAmount);
-      // kullanıcı tutarı değiştirdiyse onu kullan, değiştirmediyse birim fiyat × fiili adet
-      const finalSaleAmount = (manualAmount && manualAmount !== origAmount) ? manualAmount : (autoAmount || origAmount);
+      const finalSaleAmount = parseFloat(revizeSaleAmount) || origAmount;
       await updateDoc(doc(db, 'production_orders', revizeOrder.id!), {
         items: updatedItems,
         saleAmount: finalSaleAmount,
