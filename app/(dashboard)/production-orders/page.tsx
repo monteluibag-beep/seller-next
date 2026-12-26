@@ -228,9 +228,15 @@ export default function ProductionOrdersPage() {
   }, [revizeItems]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function openRevize(order: ProductionOrder) {
+    const items = order.items.map(i => ({ productId: i.productId, actualQty: i.actualQty ?? i.qty }));
+    const origQty = order.items.reduce((s, i) => s + i.qty, 0);
+    const origAmount = order.saleAmount || order.totalAmount || 0;
+    const unitPrice = origQty > 0 && origAmount > 0 ? origAmount / origQty : 0;
+    const actualQty = items.reduce((s, i) => s + i.actualQty, 0);
+    const initAmount = unitPrice > 0 ? Math.round(unitPrice * actualQty) : origAmount;
     setRevizeOrder(order);
-    setRevizeItems(order.items.map(i => ({ productId: i.productId, actualQty: i.actualQty ?? i.qty })));
-    setRevizeSaleAmount(String(order.saleAmount || order.totalAmount || ''));
+    setRevizeItems(items);
+    setRevizeSaleAmount(String(initAmount || ''));
     setRevizeOpen(true);
   }
 
@@ -242,8 +248,14 @@ export default function ProductionOrdersPage() {
         const r = revizeItems.find(x => x.productId === item.productId);
         return r ? { ...item, actualQty: r.actualQty } : item;
       });
+      const origQtyTotal = revizeOrder.items.reduce((s, i) => s + i.qty, 0);
       const origAmount = revizeOrder.saleAmount || revizeOrder.totalAmount || 0;
-      const finalSaleAmount = parseFloat(revizeSaleAmount) || origAmount;
+      const unitPrice = origQtyTotal > 0 && origAmount > 0 ? origAmount / origQtyTotal : 0;
+      const newQtyTotal = revizeItems.reduce((s, r) => s + r.actualQty, 0);
+      const calcAmount = unitPrice > 0 ? Math.round(unitPrice * newQtyTotal) : 0;
+      // Elle girilmişse onu kullan, girilmemişse hesapla
+      const manualAmount = parseFloat(revizeSaleAmount);
+      const finalSaleAmount = (manualAmount && manualAmount !== origAmount) ? manualAmount : (calcAmount || origAmount);
       await updateDoc(doc(db, 'production_orders', revizeOrder.id!), {
         items: updatedItems,
         saleAmount: finalSaleAmount,
