@@ -1161,7 +1161,15 @@ export default function OffersPage() {
                     <div style={{ color: '#4ADE80' }}>İskonto: -{sym}{(subtotal - total).toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</div>
                   </>
                 )}
-                <div style={{ fontWeight: 800, fontSize: 22, color: 'var(--text-1)' }}>{sym}{total.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</div>
+                {editKdv > 0 ? (
+                  <>
+                    <div style={{ color: 'var(--text-3)', fontSize: 12 }}>KDV Hariç: {sym}{total.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</div>
+                    <div style={{ fontWeight: 800, fontSize: 22, color: '#E85D04' }}>{sym}{(total * (1 + editKdv / 100)).toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</div>
+                    <div style={{ fontSize: 11, color: '#6366f1' }}>KDV Dahil (%{editKdv})</div>
+                  </>
+                ) : (
+                  <div style={{ fontWeight: 800, fontSize: 22, color: 'var(--text-1)' }}>{sym}{total.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</div>
+                )}
                 {currency !== 'TRY' && <div style={{ fontSize: 11, color: 'var(--text-3)' }}>≈ ₺{totalSaleTRY.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</div>}
               </div>
             </div>
