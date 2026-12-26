@@ -41,7 +41,7 @@ function formatDate(ts: unknown): string {
 
 function genOrderNo(): string {
   const now = new Date();
-  return `ÜS-${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}-${String(now.getHours()).padStart(2,'0')}${String(now.getMinutes()).padStart(2,'0')}`;
+  return `US-${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}-${String(now.getHours()).padStart(2,'0')}${String(now.getMinutes()).padStart(2,'0')}`;
 }
 
 export default function ProductionOrdersPage() {
@@ -295,7 +295,7 @@ export default function ProductionOrdersPage() {
     try {
       await addDoc(collection(db, 'tasks'), {
         title: assignOrder.orderNo,
-        description: assignOrder.items.map(i => `${i.qty}× ${i.productName}`).join(', '),
+        description: assignOrder.items.map(i => `${i.actualQty ?? i.qty}× ${i.productName}`).join(', '),
         assignedTo: assignWorker,
         assignedToName: worker?.name || worker?.email || '',
         price: qty * unitPrice,
@@ -399,7 +399,7 @@ export default function ProductionOrdersPage() {
                             {o.items[0]?.photo && (
                               <img src={o.items[0].photo} alt="" style={{ width: 28, height: 28, borderRadius: 4, objectFit: 'cover', border: '1px solid var(--border)', flexShrink: 0 }} />
                             )}
-                            <span>{o.items.map(i => `${i.qty}× ${i.productName}`).join(', ')}</span>
+                            <span>{o.items.map(i => `${i.actualQty ?? i.qty}× ${i.productName}`).join(', ')}</span>
                           </div>
                         </td>
                         <td style={{ fontWeight: 700 }}>₺{sale.toLocaleString('tr-TR')}</td>
@@ -454,7 +454,7 @@ export default function ProductionOrdersPage() {
                       </div>
                       <span style={{ background: meta.color + '22', color: meta.color, padding: '3px 10px', borderRadius: 20, fontSize: 11, fontWeight: 700 }}>{meta.label}</span>
                     </div>
-                    <div style={{ fontSize: 12, color: 'var(--text-3)' }}>{o.items.map(i => `${i.qty}× ${i.productName}`).join(', ')}</div>
+                    <div style={{ fontSize: 12, color: 'var(--text-3)' }}>{o.items.map(i => `${i.actualQty ?? i.qty}× ${i.productName}`).join(', ')}</div>
                     <div style={{ display: 'flex', gap: 12, marginTop: 6, fontSize: 13 }}>
                       <span>Toplam: <strong>₺{sale.toLocaleString('tr-TR')}</strong></span>
                       <span style={{ color: '#16a34a' }}>Ödenen: <strong>₺{o.paidAmount.toLocaleString('tr-TR')}</strong></span>
@@ -1056,7 +1056,7 @@ export default function ProductionOrdersPage() {
               <strong style={{ color: 'var(--text-1)' }}>{assignOrder.customer}</strong>
               {assignOrder.firmName && ` · ${assignOrder.firmName}`}
               <div style={{ marginTop: 4, color: 'var(--text-3)' }}>
-                {assignOrder.items.map(i => `${i.qty}× ${i.productName}`).join(', ')}
+                {assignOrder.items.map(i => `${i.actualQty ?? i.qty}× ${i.productName}`).join(', ')}
               </div>
             </div>
 
