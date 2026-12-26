@@ -947,7 +947,7 @@ export default function SalesPage() {
                               </div>
                               {role !== 'atolye' && item.cost > 0 && (
                                 <div style={{ fontSize: 10, color: itemProfit >= 0 ? '#16a34a' : '#DC2626', fontWeight: 600, marginTop: 2 }}>
-                                  Kar: ₺{itemProfit.toFixed(0)} (%{itemProfitRate.toFixed(0)})
+                                  Kar: {sym}{toForeign(itemProfit).toFixed(0)} (%{itemProfitRate.toFixed(0)})
                                 </div>
                               )}
                             </td>
@@ -1008,7 +1008,7 @@ export default function SalesPage() {
                             </span>
                             {role !== 'atolye' && item.cost > 0 && (
                               <div style={{ fontSize: 11, color: itemProfit >= 0 ? '#16a34a' : '#DC2626', fontWeight: 600 }}>
-                                Kar: ₺{itemProfit.toFixed(0)} (%{itemProfitRate.toFixed(0)})
+                                Kar: {sym}{toForeign(itemProfit).toFixed(0)} (%{itemProfitRate.toFixed(0)})
                               </div>
                             )}
                           </div>
@@ -1042,7 +1042,7 @@ export default function SalesPage() {
                   {sym}{toForeign(total).toLocaleString('tr-TR', { minimumFractionDigits: 2 })}
                   {currency !== 'TRY' && <span style={{ fontSize: 12, color: 'var(--text-3)', fontWeight: 400, marginLeft: 6 }}>≈ ₺{total.toFixed(2)}</span>}
                 </div>
-                {role !== 'atolye' && <div style={{ fontSize: 11, color: profit >= 0 ? '#16A34A' : '#DC2626' }}>Kâr: ₺{profit.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</div>}
+                {role !== 'atolye' && <div style={{ fontSize: 11, color: profit >= 0 ? '#16A34A' : '#DC2626' }}>Kâr: {sym}{toForeign(profit).toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</div>}
               </div>
             </div>
 

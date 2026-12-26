@@ -173,7 +173,7 @@ export default function OffersPage() {
       return [...c, {
         productId: p.id!, name: p.name, qty: 1,
         listPrice: listInCurrency,
-        cost: p.cost, // always stored in TRY
+        cost: p.cost > 0 ? p.cost : (p.costUsd && rates?.USD ? p.costUsd * rates.USD : 0),
         discountRate: 0,
         finalPrice: listInCurrency,
         photo: p.photo || '',
@@ -825,7 +825,7 @@ export default function OffersPage() {
                             <td>
                               <div style={{ fontWeight: 500, color: 'var(--text-1)', fontSize: 13 }}>{item.name}</div>
                               <div style={{ fontSize: 10, color: itemMargin >= 0 ? '#4ADE80' : '#F87171', marginTop: 2 }}>
-                                Kar: %{itemMargin.toFixed(1)} · ₺{itemProfit.toFixed(0)}
+                                Kar: %{itemMargin.toFixed(1)} · {sym}{fromTRY(itemProfit).toFixed(0)}
                               </div>
                             </td>
                             <td>
@@ -1001,8 +1001,8 @@ export default function OffersPage() {
                   <div style={{ fontSize: 10, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: .5, marginBottom: 3 }}>
                     <IconTrendingUp size={10} style={{ marginRight: 4 }} />Toplam Maliyet
                   </div>
-                  <div style={{ fontWeight: 700, color: 'var(--text-2)' }}>₺{totalCostTRY.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</div>
-                  {currency !== 'TRY' && <div style={{ fontSize: 10, color: 'var(--text-3)' }}>{sym}{totalCost.toFixed(2)}</div>}
+                  <div style={{ fontWeight: 700, color: 'var(--text-2)' }}>{sym}{fromTRY(totalCostTRY).toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</div>
+                  {currency !== 'TRY' && <div style={{ fontSize: 10, color: 'var(--text-3)' }}>₺{totalCostTRY.toFixed(2)}</div>}
                 </div>
                 <div>
                   <div style={{ fontSize: 10, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: .5, marginBottom: 3 }}>Toplam Satış</div>
@@ -1011,7 +1011,8 @@ export default function OffersPage() {
                 </div>
                 <div>
                   <div style={{ fontSize: 10, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: .5, marginBottom: 3 }}>Brüt Kâr</div>
-                  <div style={{ fontWeight: 700, color: profit >= 0 ? '#4ADE80' : '#F87171' }}>₺{profit.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</div>
+                  <div style={{ fontWeight: 700, color: profit >= 0 ? '#4ADE80' : '#F87171' }}>{sym}{fromTRY(profit).toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</div>
+                  {currency !== 'TRY' && <div style={{ fontSize: 10, color: 'var(--text-3)' }}>₺{profit.toFixed(2)}</div>}
                 </div>
                 <div>
                   <div style={{ fontSize: 10, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: .5, marginBottom: 3 }}>Kâr Marjı</div>
