@@ -117,12 +117,12 @@ export default function ProductionOrdersPage() {
   }
 
   const prepRate = settings?.prepaymentRate ?? 30;
-  const saleAmountNum = parseFloat(saleAmount) || 0; // KDV dahil tutar
+  const saleAmountNum = parseFloat(saleAmount) || 0; // KDV hariç tutar (hakediş tabanı)
   const paidAmountNum = parseFloat(paidAmount) || 0;
-  const saleAmountNet = kdvRate !== null && kdvRate > 0 ? saleAmountNum / (1 + kdvRate / 100) : saleAmountNum; // KDV hariç
-  const kdvAmount = saleAmountNum - saleAmountNet;
-  const remaining = saleAmountNum - paidAmountNum;
-  const minPrepayment = saleAmountNum * prepRate / 100;
+  const kdvAmount = kdvRate !== null && kdvRate > 0 ? saleAmountNum * kdvRate / 100 : 0;
+  const totalWithKdv = saleAmountNum + kdvAmount; // müşteriden alınacak toplam
+  const remaining = totalWithKdv - paidAmountNum;
+  const minPrepayment = totalWithKdv * prepRate / 100;
   const prepaymentWarning = saleAmountNum > 0 && paidAmountNum < minPrepayment;
 
   const optionsList = settings?.options || [];
@@ -519,7 +519,7 @@ export default function ProductionOrdersPage() {
             {/* Tutar bloğu */}
             <div className="form-row-2" style={{ marginBottom: 12 }}>
               <div className="form-group" style={{ marginBottom: 0 }}>
-                <label className="form-label">Toplam Satış Tutarı — KDV Dahil (₺)</label>
+                <label className="form-label">Toplam Satış Tutarı — KDV Hariç (₺)</label>
                 <input className="form-input" type="number" min={0} value={saleAmount} onChange={e => setSaleAmount(e.target.value)} placeholder="0,00" />
               </div>
               <div className="form-group" style={{ marginBottom: 0 }}>
@@ -567,8 +567,8 @@ export default function ProductionOrdersPage() {
                       <div style={{ fontWeight: 800, fontSize: 15, color: '#6366f1' }}>₺{kdvAmount.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</div>
                     </div>
                     <div style={{ flex: 1, background: 'var(--surface-2)', borderRadius: 8, padding: '8px 12px', textAlign: 'center' }}>
-                      <div style={{ fontSize: 10, color: 'var(--text-3)', marginBottom: 2 }}>KDV HARİÇ TUTAR (HAKEDİŞ)</div>
-                      <div style={{ fontWeight: 800, fontSize: 15 }}>₺{saleAmountNet.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</div>
+                      <div style={{ fontSize: 10, color: 'var(--text-3)', marginBottom: 2 }}>KDV DAHİL TOPLAM</div>
+                      <div style={{ fontWeight: 800, fontSize: 15 }}>₺{totalWithKdv.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</div>
                     </div>
                   </div>
                 )}
@@ -710,10 +710,10 @@ export default function ProductionOrdersPage() {
 
             {/* Ödeme durumu kartı */}
             {(() => {
-              const saleGross = detailOrder.saleAmount || detailOrder.totalAmount;
+              const saleNet = detailOrder.saleAmount || detailOrder.totalAmount; // KDV hariç
               const kdv = detailOrder.kdvRate;
-              const saleNet = (kdv && kdv > 0) ? saleGross / (1 + kdv / 100) : null;
-              const kdvAmt = saleNet ? saleGross - saleNet : null;
+              const kdvAmt = (kdv && kdv > 0) ? saleNet * kdv / 100 : 0;
+              const saleGross = saleNet + kdvAmt; // KDV dahil, müşteriden alınacak
               const paid = detailOrder.paidAmount || 0;
               const rem = saleGross - paid;
               const paidPct = saleGross > 0 ? Math.min(100, (paid / saleGross) * 100) : 0;
@@ -723,24 +723,23 @@ export default function ProductionOrdersPage() {
                     Ödeme Durumu
                   </div>
                   <div style={{ padding: '12px 14px' }}>
-                    {/* Satır: KDV dahil toplam */}
+                    {/* KDV hariç satış tutarı */}
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 6 }}>
-                      <span style={{ color: 'var(--text-2)' }}>Toplam Tutar{kdv !== null && kdv !== undefined ? ` (KDV %${kdv} dahil)` : ''}</span>
+                      <span style={{ color: 'var(--text-2)' }}>Satış Tutarı (KDV Hariç)</span>
+                      <strong>₺{saleNet.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</strong>
+                    </div>
+                    {/* KDV varsa göster */}
+                    {kdvAmt > 0 && (
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 6, color: '#6366f1' }}>
+                        <span>KDV (%{kdv})</span>
+                        <span>+ ₺{kdvAmt.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</span>
+                      </div>
+                    )}
+                    {/* KDV dahil toplam */}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 10, borderTop: kdvAmt > 0 ? '1px solid var(--border)' : 'none', paddingTop: kdvAmt > 0 ? 6 : 0 }}>
+                      <span style={{ color: 'var(--text-2)', fontWeight: 600 }}>KDV Dahil Toplam</span>
                       <strong>₺{saleGross.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</strong>
                     </div>
-                    {/* KDV satırları */}
-                    {saleNet !== null && kdvAmt !== null && (
-                      <>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 6, color: '#6366f1' }}>
-                          <span>KDV Tutarı (%{kdv})</span>
-                          <span>₺{kdvAmt.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</span>
-                        </div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 10, color: 'var(--text-3)' }}>
-                          <span>KDV Hariç</span>
-                          <span>₺{saleNet.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</span>
-                        </div>
-                      </>
-                    )}
                     {/* Progress bar */}
                     <div style={{ height: 6, background: 'var(--border)', borderRadius: 99, marginBottom: 10, overflow: 'hidden' }}>
                       <div style={{ height: '100%', width: `${paidPct}%`, background: rem <= 0 ? '#16a34a' : '#f59e0b', borderRadius: 99, transition: 'width .4s' }} />

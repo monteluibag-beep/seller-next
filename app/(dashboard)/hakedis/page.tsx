@@ -104,11 +104,10 @@ export default function HakedisPage() {
       const o = { id: d.id, ...d.data() } as ProductionOrder;
       const dt = toDate(o.createdAt);
       if (!dt || dt < start || dt >= end) continue;
-      const saleGross = o.saleAmount ?? 0;
-      const saleNet = (o.kdvRate && o.kdvRate > 0) ? saleGross / (1 + o.kdvRate / 100) : saleGross;
+      const saleNet = o.saleAmount ?? 0; // KDV hariç, direkt hakediş tabanı
       const cost = o.totalAmount ?? 0;
       const shipping = o.shippingCost || 0;
-      if (saleGross === 0) continue;
+      if (saleNet === 0) continue;
       result.push({ id: d.id, date: dt, source: 'uretim', label: `#${o.orderNo} — ${o.customer}`, revenue: saleNet, cost, shipping, codComm: 0, hakedis: saleNet - cost - shipping });
     }
 
