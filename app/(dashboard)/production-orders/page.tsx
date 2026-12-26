@@ -879,9 +879,21 @@ export default function ProductionOrdersPage() {
                       type="number" min={0}
                       value={actual}
                       onFocus={e => e.target.select()}
-                      onChange={e => setRevizeItems(prev => prev.map(x =>
-                        x.productId === item.productId ? { ...x, actualQty: parseInt(e.target.value) || 0 } : x
-                      ))}
+                      onChange={e => {
+                        const newQty = parseInt(e.target.value) || 0;
+                        setRevizeItems(prev => {
+                          const updated = prev.map(x =>
+                            x.productId === item.productId ? { ...x, actualQty: newQty } : x
+                          );
+                          // birim fiyat = mevcut tutar / sipariş adedi, yeni toplam = birim fiyat × fiili adet
+                          const origTotal = revizeOrder.items.reduce((s, i) => s + i.qty, 0);
+                          const origAmount = revizeOrder.saleAmount || revizeOrder.totalAmount || 0;
+                          const unitPrice = origTotal > 0 ? origAmount / origTotal : 0;
+                          const newTotal = updated.reduce((s, r) => s + r.actualQty, 0);
+                          if (unitPrice > 0) setRevizeSaleAmount(String(Math.round(unitPrice * newTotal)));
+                          return updated;
+                        });
+                      }}
                       style={{
                         width: 64, height: 36, border: `2px solid ${diff > 0 ? '#10b981' : diff < 0 ? '#DC2626' : 'var(--border)'}`,
                         borderRadius: 8, background: 'var(--bg)', color: 'var(--text-1)',
