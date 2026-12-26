@@ -144,7 +144,7 @@ export default function ProductionOrdersPage() {
   }
 
   function updateItemQty(productId: string, qty: number) {
-    setItems(prev => prev.map(i => i.productId === productId ? { ...i, qty } : i));
+    setItems(prev => prev.map(i => i.productId === productId ? { ...i, qty: qty < 0 ? 0 : qty } : i));
   }
 
   function updateItemPrint(productId: string, optionName: string) {
@@ -449,6 +449,72 @@ export default function ProductionOrdersPage() {
               </div>
             </div>
 
+            {/* Ürün ara & ekle — ÜSTTE */}
+            <div className="form-group" style={{ marginBottom: 8, position: 'relative' }}>
+              <label className="form-label">Ürün Ekle *</label>
+              <div style={{ position: 'relative' }}>
+                <IconSearch size={15} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-3)' }} />
+                <input className="form-input" value={productSearch} onChange={e => setProductSearch(e.target.value)}
+                  placeholder="Ürün adı veya kod ara" style={{ paddingLeft: 32 }} />
+              </div>
+              {productMatches.length > 0 && (
+                <div style={{ position: 'absolute', zIndex: 50, left: 0, right: 0, top: '100%', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 8, boxShadow: '0 4px 16px rgba(0,0,0,.12)', overflow: 'hidden' }}>
+                  {productMatches.map(p => (
+                    <div key={p.id} onClick={() => addItem(p)} style={{ padding: '9px 14px', cursor: 'pointer', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', fontSize: 13 }}
+                      onMouseEnter={e => (e.currentTarget.style.background = 'var(--surface-2)')}
+                      onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}>
+                      <span style={{ fontWeight: 600 }}>{p.name}</span>
+                      <span style={{ color: 'var(--text-3)' }}>{p.code && `#${p.code}`}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Eklenen ürünler */}
+            {items.length > 0 && (
+              <div style={{ marginBottom: 16, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {items.map(item => (
+                  <div key={item.productId} style={{ background: 'var(--surface-2)', borderRadius: 8, padding: '10px 12px', border: '1px solid var(--border)' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        {item.photo
+                          ? <img src={item.photo} alt="" style={{ width: 36, height: 36, borderRadius: 6, objectFit: 'cover', border: '1px solid var(--border)' }} />
+                          : <div style={{ width: 36, height: 36, borderRadius: 6, background: 'var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, color: 'var(--text-3)' }}>—</div>
+                        }
+                        <span style={{ fontWeight: 600, fontSize: 13 }}>{item.productName}</span>
+                      </div>
+                      <button onClick={() => removeItem(item.productId)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#F87171' }}><IconX size={14} /></button>
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 8 }}>
+                      <div>
+                        <div style={{ fontSize: 10, color: 'var(--text-3)', marginBottom: 3 }}>ADET</div>
+                        <input type="number" min={1} value={item.qty || ''}
+                          onChange={e => updateItemQty(item.productId, parseInt(e.target.value) || 0)}
+                          onBlur={e => { if (!parseInt(e.target.value)) updateItemQty(item.productId, 1); }}
+                          onFocus={e => e.target.select()}
+                          className="form-input" style={{ padding: '5px 10px', fontSize: 13 }} />
+                      </div>
+                      <div>
+                        <div style={{ fontSize: 10, color: 'var(--text-3)', marginBottom: 3 }}>BASKI / OPSİYON</div>
+                        <select className="form-input" value={item.printOption} onChange={e => updateItemPrint(item.productId, e.target.value)} style={{ padding: '5px 10px', fontSize: 13 }}>
+                          <option value="">— Yok —</option>
+                          {optionsList.map(o => (
+                            <option key={o.id} value={o.name}>{o.name} (+₺{o.price.toLocaleString('tr-TR')})</option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                    {item.printOption && (
+                      <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 6 }}>
+                        {item.printOption}: ₺{item.printCost.toLocaleString('tr-TR')} / adet
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+
             {/* Tutar bloğu */}
             <div className="form-row-2" style={{ marginBottom: 12 }}>
               <div className="form-group" style={{ marginBottom: 0 }}>
@@ -532,74 +598,6 @@ export default function ProductionOrdersPage() {
               <label className="form-label">Not</label>
               <input className="form-input" value={note} onChange={e => setNote(e.target.value)} placeholder="Opsiyonel not" />
             </div>
-
-            {/* Ürün ara & ekle */}
-            <div className="form-group" style={{ marginBottom: 8, position: 'relative' }}>
-              <label className="form-label">Ürün Ekle *</label>
-              <div style={{ position: 'relative' }}>
-                <IconSearch size={15} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-3)' }} />
-                <input className="form-input" value={productSearch} onChange={e => setProductSearch(e.target.value)}
-                  placeholder="Ürün adı veya kod" style={{ paddingLeft: 32 }} />
-              </div>
-              {productMatches.length > 0 && (
-                <div style={{ position: 'absolute', zIndex: 50, left: 0, right: 0, top: '100%', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 8, boxShadow: '0 4px 16px rgba(0,0,0,.12)', overflow: 'hidden' }}>
-                  {productMatches.map(p => (
-                    <div key={p.id} onClick={() => addItem(p)} style={{ padding: '9px 14px', cursor: 'pointer', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', fontSize: 13 }}
-                      onMouseEnter={e => (e.currentTarget.style.background = 'var(--surface-2)')}
-                      onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}>
-                      <span style={{ fontWeight: 600 }}>{p.name}</span>
-                      <span style={{ color: 'var(--text-3)' }}>{p.code && `#${p.code}`}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Eklenen ürünler */}
-            {items.length > 0 && (
-              <div style={{ marginBottom: 16, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {items.map(item => (
-                  <div key={item.productId} style={{ background: 'var(--surface-2)', borderRadius: 8, padding: '10px 12px', border: '1px solid var(--border)' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        {item.photo
-                          ? <img src={item.photo} alt="" style={{ width: 36, height: 36, borderRadius: 6, objectFit: 'cover', border: '1px solid var(--border)' }} />
-                          : <div style={{ width: 36, height: 36, borderRadius: 6, background: 'var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, color: 'var(--text-3)' }}>—</div>
-                        }
-                        <span style={{ fontWeight: 600, fontSize: 13 }}>{item.productName}</span>
-                      </div>
-                      <button onClick={() => removeItem(item.productId)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#F87171' }}><IconX size={14} /></button>
-                    </div>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: 8 }}>
-                      <div>
-                        <div style={{ fontSize: 10, color: 'var(--text-3)', marginBottom: 3 }}>ADET</div>
-                        <input type="number" min={1} value={item.qty} onChange={e => updateItemQty(item.productId, parseInt(e.target.value) || 1)}
-                          className="form-input" style={{ padding: '5px 10px', fontSize: 13 }} />
-                      </div>
-                      <div>
-                        <div style={{ fontSize: 10, color: 'var(--text-3)', marginBottom: 3 }}>BASKI / OPSİYON</div>
-                        <select
-                          className="form-input"
-                          value={item.printOption}
-                          onChange={e => updateItemPrint(item.productId, e.target.value)}
-                          style={{ padding: '5px 10px', fontSize: 13 }}
-                        >
-                          <option value="">— Yok —</option>
-                          {optionsList.map(o => (
-                            <option key={o.id} value={o.name}>{o.name} (+₺{o.price.toLocaleString('tr-TR')})</option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
-                    {item.printOption && (
-                      <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 6 }}>
-                        {item.printOption}: ₺{item.printCost.toLocaleString('tr-TR')} / adet
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
 
             <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
               <button className="btn btn-secondary" onClick={() => { setOpen(false); resetForm(); }}>İptal</button>

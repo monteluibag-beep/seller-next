@@ -57,6 +57,7 @@ export default function SalesPage() {
   const [onlTracking, setOnlTracking] = useState('');
   const [onlCodCommission, setOnlCodCommission] = useState('');
   const [onlSaticiId, setOnlSaticiId] = useState('');
+  const [onlProductSearch, setOnlProductSearch] = useState('');
   const [open, setOpen] = useState(false);
   const [customer, setCustomer] = useState('');
   const [note, setNote] = useState('');
@@ -103,7 +104,7 @@ export default function SalesPage() {
 
   function resetOnlineForm() {
     setOnlBuyer(''); setOnlProduct(''); setOnlPayment('havale');
-    setOnlShipping(''); setOnlKdv(20); setOnlBase(''); setOnlNote(''); setOnlTracking(''); setOnlCodCommission(''); setOnlSaticiId('');
+    setOnlShipping(''); setOnlKdv(20); setOnlBase(''); setOnlNote(''); setOnlTracking(''); setOnlCodCommission(''); setOnlSaticiId(''); setOnlProductSearch('');
   }
 
   const onlBaseNum = parseFloat(onlBase) || 0;
@@ -862,22 +863,6 @@ export default function SalesPage() {
                 </select>
               </div>
             </div>
-            <div className="form-row-2" style={{ marginBottom: 12 }}>
-              {!irsaliyeMode && (
-                <div className="form-group" style={{ marginBottom: 0 }}>
-                  <label className="form-label">Not</label>
-                  <input className="form-input" value={note} onChange={e => setNote(e.target.value)} placeholder="Opsiyonel not" />
-                </div>
-              )}
-              <div className="form-group" style={{ marginBottom: 0 }}>
-                <label className="form-label">Kargo Ücreti (₺)</label>
-                <input className="form-input" inputMode="decimal" value={saleShipping}
-                  onChange={e => setSaleShipping(e.target.value)}
-                  onFocus={e => e.target.select()}
-                  placeholder="0" />
-              </div>
-            </div>
-
             {/* Para Birimi */}
             <div className="form-group" style={{ marginBottom: 16 }}>
               <label className="form-label">Para Birimi</label>
@@ -1055,6 +1040,22 @@ export default function SalesPage() {
                 </div>
               </div>
             )}
+
+            <div className="form-row-2" style={{ marginBottom: 12 }}>
+              {!irsaliyeMode && (
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label className="form-label">Not</label>
+                  <input className="form-input" value={note} onChange={e => setNote(e.target.value)} placeholder="Opsiyonel not" />
+                </div>
+              )}
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label className="form-label">Kargo Ücreti (₺)</label>
+                <input className="form-input" inputMode="decimal" value={saleShipping}
+                  onChange={e => setSaleShipping(e.target.value)}
+                  onFocus={e => e.target.select()}
+                  placeholder="0" />
+              </div>
+            </div>
 
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
               <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', fontSize: 13 }}>
@@ -1334,9 +1335,39 @@ export default function SalesPage() {
                 <label className="form-label">Alıcı Adı Soyadı *</label>
                 <input className="form-input" value={onlBuyer} onChange={e => setOnlBuyer(e.target.value)} placeholder="Ad Soyad" />
               </div>
-              <div className="form-group" style={{ marginBottom: 0 }}>
-                <label className="form-label">Ürün Adı *</label>
-                <input className="form-input" value={onlProduct} onChange={e => setOnlProduct(e.target.value)} placeholder="Ürün adı" />
+              <div className="form-group" style={{ marginBottom: 0, position: 'relative' }}>
+                <label className="form-label">Ürün *</label>
+                {onlProduct ? (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'var(--surface-2)', border: '1px solid var(--border)', borderRadius: 8, padding: '8px 12px' }}>
+                    <span style={{ flex: 1, fontSize: 13, fontWeight: 600 }}>{onlProduct}</span>
+                    <button onClick={() => { setOnlProduct(''); setOnlProductSearch(''); }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#aaa', padding: 0 }}><IconX size={14} /></button>
+                  </div>
+                ) : (
+                  <>
+                    <div style={{ position: 'relative' }}>
+                      <IconSearch size={14} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-3)' }} />
+                      <input className="form-input" value={onlProductSearch} onChange={e => setOnlProductSearch(e.target.value)} placeholder="Ürün ara..." style={{ paddingLeft: 30 }} />
+                    </div>
+                    {onlProductSearch.length > 0 && (
+                      <div style={{ position: 'absolute', zIndex: 60, left: 0, right: 0, top: '100%', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 8, boxShadow: '0 4px 16px rgba(0,0,0,.15)', maxHeight: 200, overflowY: 'auto' }}>
+                        {products.filter(p => p.name.toLowerCase().includes(onlProductSearch.toLowerCase()) || p.code?.toLowerCase().includes(onlProductSearch.toLowerCase())).slice(0, 10).map(p => (
+                          <div key={p.id} onClick={() => { setOnlProduct(p.name); setOnlProductSearch(''); }}
+                            style={{ padding: '9px 14px', cursor: 'pointer', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', fontSize: 13 }}
+                            onMouseEnter={e => (e.currentTarget.style.background = 'var(--surface-2)')}
+                            onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}>
+                            <span style={{ fontWeight: 600 }}>{p.name}</span>
+                            <span style={{ color: 'var(--text-3)', fontSize: 11 }}>{p.code}</span>
+                          </div>
+                        ))}
+                        {products.filter(p => p.name.toLowerCase().includes(onlProductSearch.toLowerCase()) || p.code?.toLowerCase().includes(onlProductSearch.toLowerCase())).length === 0 && (
+                          <div onClick={() => { setOnlProduct(onlProductSearch); setOnlProductSearch(''); }} style={{ padding: '9px 14px', cursor: 'pointer', fontSize: 13, color: 'var(--text-2)' }}>
+                            &ldquo;{onlProductSearch}&rdquo; olarak kaydet
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </>
+                )}
               </div>
             </div>
 
