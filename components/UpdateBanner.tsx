@@ -39,31 +39,35 @@ export default function UpdateBanner() {
 
   return (
     <div style={{
-      position: 'fixed', bottom: 'var(--bottom-nav-h, 0px)', left: 0, right: 0, zIndex: 9999,
-      background: '#1a1a1a', borderTop: '2px solid #E85D04',
-      padding: '12px 20px',
-      display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
+      position: 'fixed',
+      bottom: 'var(--bottom-nav-h, 0px)',
+      left: 0, right: 0, zIndex: 9999,
+      background: '#1a1a1a',
+      borderTop: '2px solid #E85D04',
+      padding: '10px 16px',
+      display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10,
       boxShadow: '0 -4px 20px rgba(0,0,0,.5)',
+      flexWrap: 'wrap',
     }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <span style={{ fontSize: 18 }}>🔄</span>
-        <div>
-          <div style={{ fontSize: 13, fontWeight: 700, color: '#fff' }}>Yeni bir güncelleme mevcut</div>
-          <div style={{ fontSize: 11, color: 'rgba(255,255,255,.5)' }}>En güncel sürümü görmek için sayfayı yenileyin.</div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: '1 1 180px' }}>
+        <span style={{ fontSize: 18, flexShrink: 0 }}>🔄</span>
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontSize: 13, fontWeight: 700, color: '#fff', whiteSpace: 'nowrap' }}>Yeni güncelleme mevcut</div>
+          <div style={{ fontSize: 11, color: 'rgba(255,255,255,.5)' }}>En güncel sürümü görmek için yenileyin.</div>
         </div>
       </div>
       <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
         <button
           onClick={() => setShow(false)}
-          style={{ height: 34, padding: '0 14px', borderRadius: 8, fontSize: 13, cursor: 'pointer', background: 'none', border: '1px solid rgba(255,255,255,.2)', color: 'rgba(255,255,255,.6)' }}
+          style={{ height: 36, padding: '0 12px', borderRadius: 8, fontSize: 13, cursor: 'pointer', background: 'none', border: '1px solid rgba(255,255,255,.2)', color: 'rgba(255,255,255,.6)' }}
         >
-          Daha Sonra
+          Sonra
         </button>
         <button
           onClick={() => location.reload()}
-          style={{ height: 34, padding: '0 16px', borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: 'pointer', background: '#E85D04', border: 'none', color: '#fff' }}
+          style={{ height: 36, padding: '0 16px', borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: 'pointer', background: '#E85D04', border: 'none', color: '#fff' }}
         >
-          Şimdi Yenile
+          Yenile
         </button>
       </div>
     </div>
