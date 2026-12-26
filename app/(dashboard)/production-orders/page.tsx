@@ -103,12 +103,13 @@ export default function ProductionOrdersPage() {
       });
     }).finally(() => setLoading(false));
     // Yetki kontrolü
+    if (role === 'admin' || role === 'mudur') { setCanDelete(true); return; }
     getDoc(doc(db, 'settings', 'permissions')).then(snap => {
-      if (!snap.exists()) { setCanDelete(role === 'admin'); return; }
+      if (!snap.exists()) { setCanDelete(false); return; }
       const data = snap.data() as Record<string, string[]>;
       const rolePerms: string[] = data[role || ''] || [];
       setCanDelete(rolePerms.includes('production-order-delete'));
-    }).catch(() => setCanDelete(role === 'admin'));
+    }).catch(() => setCanDelete(false));
   }, []);
 
   function resetForm() {
