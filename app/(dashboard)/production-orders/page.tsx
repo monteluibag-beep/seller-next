@@ -783,8 +783,21 @@ export default function ProductionOrdersPage() {
                   <IconTrash size={14} /> Sil
                 </button>
               ) : <span />}
-              <div style={{ display: 'flex', gap: 10 }}>
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                 <button className="btn btn-secondary" onClick={() => setDetailId(null)}>Kapat</button>
+                {detailOrder.status === 'shipped' && (() => {
+                  const saleNetWa = detailOrder.saleAmount || detailOrder.totalAmount;
+                  const kdvWa = detailOrder.kdvRate;
+                  const kdvAmtWa = (kdvWa && kdvWa > 0) ? saleNetWa * kdvWa / 100 : 0;
+                  const saleGrossWa = saleNetWa + kdvAmtWa;
+                  const itemsWa = detailOrder.items.map(i => `• ${i.productName} - ${i.actualQty ?? i.qty} adet`).join('\n');
+                  const msg = `🏭 *Üretim Siparişi - Fatura Bilgisi*\n\n👤 Müşteri: ${detailOrder.customer}${detailOrder.firmName ? `\n🏢 Firma: ${detailOrder.firmName}` : ''}\n📋 Sipariş No: ${detailOrder.orderNo}\n\n📦 Ürünler:\n${itemsWa}\n\n💰 KDV Dahil Toplam: ₺${saleGrossWa.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`;
+                  return (
+                    <button onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank')} style={{ background: '#25D366', border: 'none', borderRadius: 8, padding: '7px 14px', cursor: 'pointer', color: '#fff', fontWeight: 600, fontSize: 13 }}>
+                      💬 Muhasebe
+                    </button>
+                  );
+                })()}
                 {canAdvance && (
                   <button
                     onClick={() => openRevize(detailOrder)}

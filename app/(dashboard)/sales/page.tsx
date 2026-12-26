@@ -946,9 +946,14 @@ export default function SalesPage() {
                         const totalForeign = toForeign(item.price * item.qty);
                         const itemProfit = (item.price - item.cost) * item.qty;
                         const itemProfitRate = item.price > 0 ? ((item.price - item.cost) / item.price * 100) : 0;
+                        const suggestDisc = getDiscount(item.qty);
+                        const suggestedPrice = item.listPrice * (1 - suggestDisc / 100);
                         return (
                           <tr key={item.productId}>
-                            <td style={{ fontWeight: 500 }}>{item.name}</td>
+                            <td style={{ fontWeight: 500 }}>
+                              {item.name}
+                              {item.listPrice > 0 && <div style={{ fontSize: 10, color: 'var(--text-3)', marginTop: 1 }}>Liste: ₺{item.listPrice.toLocaleString('tr-TR')}</div>}
+                            </td>
                             <td style={{ textAlign: 'center' }}>
                               <input type="number" min={1} value={item.qty || ''}
                                 onChange={e => updateQty(item.productId, parseInt(e.target.value) || 0)}
@@ -965,6 +970,11 @@ export default function SalesPage() {
                                 }}
                                 onFocus={e => e.target.select()}
                                 style={{ width: 100, padding: '4px 8px', border: '1px solid var(--border)', borderRadius: 6, fontSize: 13, background: 'var(--bg)', color: 'var(--text-1)', textAlign: 'right' }} />
+                              {suggestDisc > 0 && (
+                                <div style={{ fontSize: 10, color: '#16a34a', marginTop: 2, cursor: 'pointer' }} onClick={() => updatePrice(item.productId, suggestedPrice)} title="Tavsiye fiyatı uygula">
+                                  Tavsiye: ₺{suggestedPrice.toFixed(2)} (%{suggestDisc})
+                                </div>
+                              )}
                             </td>
                             <td style={{ textAlign: 'right', fontWeight: 700, color: '#E85D04' }}>
                               {sym}{totalForeign.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}
@@ -995,10 +1005,15 @@ export default function SalesPage() {
                     const totalForeign = toForeign(item.price * item.qty);
                     const itemProfit = (item.price - item.cost) * item.qty;
                     const itemProfitRate = item.price > 0 ? ((item.price - item.cost) / item.price * 100) : 0;
+                    const mobSuggestDisc = getDiscount(item.qty);
+                    const mobSuggestedPrice = item.listPrice * (1 - mobSuggestDisc / 100);
                     return (
                       <div key={item.productId} style={{ background: 'var(--bg)', borderRadius: 8, padding: '10px 12px', border: '1px solid var(--border)', marginBottom: 8 }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 10 }}>
-                          <span style={{ fontWeight: 600, fontSize: 13, color: 'var(--text-1)', flex: 1, paddingRight: 8 }}>{item.name}</span>
+                          <div style={{ flex: 1, paddingRight: 8 }}>
+                            <span style={{ fontWeight: 600, fontSize: 13, color: 'var(--text-1)' }}>{item.name}</span>
+                            {item.listPrice > 0 && <div style={{ fontSize: 10, color: 'var(--text-3)', marginTop: 1 }}>Liste: ₺{item.listPrice.toLocaleString('tr-TR')}</div>}
+                          </div>
                           <button onClick={() => removeFromCart(item.productId)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#DC2626', flexShrink: 0 }}>
                             <IconTrash size={15} />
                           </button>
@@ -1022,6 +1037,11 @@ export default function SalesPage() {
                               }}
                               onFocus={e => e.target.select()}
                               className="form-input" style={{ padding: '6px 10px', fontSize: 14, textAlign: 'right' }} />
+                            {mobSuggestDisc > 0 && (
+                              <div style={{ fontSize: 10, color: '#16a34a', marginTop: 3, cursor: 'pointer', textAlign: 'right' }} onClick={() => updatePrice(item.productId, mobSuggestedPrice)}>
+                                Tavsiye: ₺{mobSuggestedPrice.toFixed(2)} (%{mobSuggestDisc})
+                              </div>
+                            )}
                           </div>
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}>
@@ -1171,6 +1191,14 @@ export default function SalesPage() {
               <button className="btn btn-secondary" onClick={() => setDetailId(null)}>Kapat</button>
               <button className="btn btn-secondary" onClick={() => openIrsaliyePDF(detailSale)}>
                 📦 İrsaliye PDF
+              </button>
+              <button className="btn btn-secondary" onClick={() => {
+                const lines = detailSale.items.map(i => `• ${i.name} - ${i.qty} adet × ₺${i.price.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} = ₺${(i.price * i.qty).toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`).join('\n');
+                const totalQtyWa = detailSale.items.reduce((s, i) => s + i.qty, 0);
+                const msg = `📋 *Toptan Satış - Fatura Bilgisi*\n\n👤 Müşteri: ${detailSale.customer}\n📅 Tarih: ${formatDate(detailSale.date)}\n\n📦 Ürünler:\n${lines}\n\n📊 Toplam Adet: ${totalQtyWa}\n💰 Toplam Tutar: ₺${detailSale.total.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`;
+                window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+              }} style={{ background: '#25D366', color: '#fff', border: 'none' }}>
+                💬 Muhasebe
               </button>
               <button className="btn btn-primary" onClick={() => openSalePDF(detailSale)} style={{ background: '#E85D04' }}>
                 Satış Fişi PDF
@@ -1496,8 +1524,14 @@ export default function SalesPage() {
                 <strong style={{ fontSize: 18, color: 'var(--or)' }}>₺{onlineDetail.total.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</strong>
               </div>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 16 }}>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
               <button className="btn btn-secondary" onClick={() => setOnlineDetailId(null)}>Kapat</button>
+              <button className="btn btn-secondary" onClick={() => {
+                const msg = `🛒 *Online Satış - Fatura Bilgisi*\n\n👤 Alıcı: ${onlineDetail.buyerName}\n📦 Ürün: ${onlineDetail.productName}\n💳 Ödeme: ${PAYMENT_LABELS[onlineDetail.paymentMethod]}\n📅 Tarih: ${formatDate(onlineDetail.date)}\n\n💰 KDV Dahil Toplam: ₺${onlineDetail.total.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`;
+                window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+              }} style={{ background: '#25D366', color: '#fff', border: 'none' }}>
+                💬 Muhasebe
+              </button>
             </div>
           </div>
         </div>
