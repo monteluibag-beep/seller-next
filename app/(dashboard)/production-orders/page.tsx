@@ -771,10 +771,20 @@ export default function ProductionOrdersPage() {
                     </select>
                   </div>
                   <div style={{ padding: '12px 14px' }}>
-                    {/* KDV hariç satış tutarı */}
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 6 }}>
+                    {/* KDV hariç satış tutarı — düzenlenebilir */}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13, marginBottom: 6 }}>
                       <span style={{ color: 'var(--text-2)' }}>Satış Tutarı (KDV Hariç)</span>
-                      <strong>₺{saleNet.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</strong>
+                      <input
+                        type="number"
+                        defaultValue={saleNet}
+                        onBlur={async e => {
+                          const val = parseFloat(e.target.value);
+                          if (!val || val === saleNet) return;
+                          await updateDoc(doc(db, 'production_orders', detailOrder.id!), { saleAmount: val });
+                          setOrders(prev => prev.map(o => o.id === detailOrder.id ? { ...o, saleAmount: val } : o));
+                        }}
+                        style={{ width: 110, textAlign: 'right', fontWeight: 700, fontSize: 13, padding: '2px 6px', borderRadius: 6, border: '1px solid var(--border-2)', background: 'var(--surface-3)', color: 'var(--text-1)' }}
+                      />
                     </div>
                     {/* KDV varsa göster */}
                     {kdvAmt > 0 && (
