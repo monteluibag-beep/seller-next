@@ -253,15 +253,19 @@ export default function ProductionOrdersPage() {
       const unitPrice = origQtyTotal > 0 && origAmount > 0 ? origAmount / origQtyTotal : 0;
       const newQtyTotal = revizeItems.reduce((s, r) => s + r.actualQty, 0);
       const calcAmount = unitPrice > 0 ? Math.round(unitPrice * newQtyTotal) : 0;
-      // Elle girilmişse onu kullan, girilmemişse hesapla
       const manualAmount = parseFloat(revizeSaleAmount);
       const finalSaleAmount = (manualAmount && manualAmount !== origAmount) ? manualAmount : (calcAmount || origAmount);
+      // Üretim maliyetini de orantılı güncelle
+      const origCost = revizeOrder.totalAmount || 0;
+      const unitCost = origQtyTotal > 0 && origCost > 0 ? origCost / origQtyTotal : 0;
+      const finalTotalAmount = unitCost > 0 ? Math.round(unitCost * newQtyTotal) : origCost;
       await updateDoc(doc(db, 'production_orders', revizeOrder.id!), {
         items: updatedItems,
         saleAmount: finalSaleAmount,
+        totalAmount: finalTotalAmount,
       });
       setOrders(prev => prev.map(o => o.id === revizeOrder.id
-        ? { ...o, items: updatedItems, saleAmount: finalSaleAmount }
+        ? { ...o, items: updatedItems, saleAmount: finalSaleAmount, totalAmount: finalTotalAmount }
         : o
       ));
       setRevizeOpen(false);
