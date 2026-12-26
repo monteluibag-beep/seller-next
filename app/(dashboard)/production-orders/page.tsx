@@ -807,6 +807,23 @@ export default function ProductionOrdersPage() {
                       <span style={{ color: 'var(--text-2)', fontWeight: 600 }}>KDV Dahil Toplam</span>
                       <strong>₺{saleGross.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</strong>
                     </div>
+                    {/* Üretim maliyeti — düzenlenebilir */}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13, marginBottom: 6, borderTop: '1px solid var(--border)', paddingTop: 8, marginTop: 4 }}>
+                      <span style={{ color: 'var(--text-2)' }}>Üretim Maliyeti</span>
+                      <input
+                        key={detailOrder.totalAmount}
+                        type="number"
+                        defaultValue={detailOrder.totalAmount || ''}
+                        placeholder="0"
+                        onBlur={async e => {
+                          const val = parseFloat(e.target.value) || 0;
+                          if (val === detailOrder.totalAmount) return;
+                          await updateDoc(doc(db, 'production_orders', detailOrder.id!), { totalAmount: val });
+                          setOrders(prev => prev.map(o => o.id === detailOrder.id ? { ...o, totalAmount: val } : o));
+                        }}
+                        style={{ width: 110, textAlign: 'right', fontSize: 13, padding: '2px 6px', borderRadius: 6, border: '1px solid var(--border-2)', background: 'var(--surface-3)', color: 'var(--text-1)' }}
+                      />
+                    </div>
                     {/* Progress bar */}
                     <div style={{ height: 6, background: 'var(--border)', borderRadius: 99, marginBottom: 10, overflow: 'hidden' }}>
                       <div style={{ height: '100%', width: `${paidPct}%`, background: rem <= 0 ? '#16a34a' : '#f59e0b', borderRadius: 99, transition: 'width .4s' }} />
