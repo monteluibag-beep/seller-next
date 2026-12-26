@@ -826,8 +826,32 @@ export default function ProductionOrdersPage() {
               </div>
             )}
 
-            <div style={{ fontSize: 11, color: 'var(--text-3)', marginBottom: 16 }}>
+            <div style={{ fontSize: 11, color: 'var(--text-3)', marginBottom: 8 }}>
               Oluşturan: {detailOrder.createdBy} · {formatDate(detailOrder.createdAt)}
+            </div>
+
+            {/* Satıcı atama */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16 }}>
+              <span style={{ fontSize: 11, color: 'var(--text-3)', whiteSpace: 'nowrap' }}>Satıcı:</span>
+              <select
+                value={detailOrder.saticiId ?? ''}
+                onChange={async e => {
+                  const satici = saticilar.find(s => s.id === e.target.value) || null;
+                  await updateDoc(doc(db, 'production_orders', detailOrder.id!), {
+                    saticiId: satici?.id ?? null,
+                    saticiName: satici?.name ?? null,
+                  });
+                  setOrders(prev => prev.map(o => o.id === detailOrder.id
+                    ? { ...o, saticiId: satici?.id, saticiName: satici?.name }
+                    : o
+                  ));
+                }}
+                className="form-input"
+                style={{ fontSize: 12, padding: '3px 8px', width: 'auto' }}
+              >
+                <option value="">— Atanmadı —</option>
+                {saticilar.map(s => <option key={s.id} value={s.id!}>{s.name}</option>)}
+              </select>
             </div>
 
             <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', alignItems: 'center', flexWrap: 'wrap' }}>
