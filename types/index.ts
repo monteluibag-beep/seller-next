@@ -41,6 +41,7 @@ export interface Sale {
   discountRate?: number;
   by?: string;
   irsaliye?: 'pending' | 'completed' | 'none';
+  shippingCost?: number;
 }
 
 export interface StockMove {
@@ -76,6 +77,7 @@ export interface ProductionOrder {
   paidAmount: number;
   saleAmount?: number;
   kdvRate?: number;
+  shippingCost?: number;
   status: ProductionOrderStatus;
   note?: string;
   createdBy: string;
@@ -98,6 +100,7 @@ export interface OnlineSale {
   buyerName: string;
   paymentMethod: OnlinePaymentMethod;
   shippingCost: number;
+  codCommission?: number;
   kdvRate: number;
   baseAmount: number;
   kdvAmount: number;
@@ -185,6 +188,15 @@ export interface Payment {
   createdBy: string;
   received?: boolean;
   receivedAt?: unknown;
+}
+
+export interface HakedisPayment {
+  id?: string;
+  amount: number;
+  month: string; // "2026-01" formatında
+  note?: string;
+  by: string;
+  date: unknown;
 }
 
 export type PermissionKey =

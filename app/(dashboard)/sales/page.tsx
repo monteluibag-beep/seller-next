@@ -55,9 +55,11 @@ export default function SalesPage() {
   const [onlBase, setOnlBase] = useState('');
   const [onlNote, setOnlNote] = useState('');
   const [onlTracking, setOnlTracking] = useState('');
+  const [onlCodCommission, setOnlCodCommission] = useState('');
   const [open, setOpen] = useState(false);
   const [customer, setCustomer] = useState('');
   const [note, setNote] = useState('');
+  const [saleShipping, setSaleShipping] = useState('');
   const [currency, setCurrency] = useState<Currency>('TRY');
   const [discountEnabled, setDiscountEnabled] = useState(false);
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -93,7 +95,7 @@ export default function SalesPage() {
 
   function resetOnlineForm() {
     setOnlBuyer(''); setOnlProduct(''); setOnlPayment('havale');
-    setOnlShipping(''); setOnlKdv(20); setOnlBase(''); setOnlNote(''); setOnlTracking('');
+    setOnlShipping(''); setOnlKdv(20); setOnlBase(''); setOnlNote(''); setOnlTracking(''); setOnlCodCommission('');
   }
 
   const onlBaseNum = parseFloat(onlBase) || 0;
@@ -105,11 +107,13 @@ export default function SalesPage() {
     if (!onlBuyer.trim() || !onlProduct.trim() || onlBaseNum <= 0) return;
     setOnlineSaving(true);
     try {
+      const codComm = parseFloat(onlCodCommission) || 0;
       await addDoc(collection(db, 'online_sales'), {
         buyerName: onlBuyer.trim(),
         productName: onlProduct.trim(),
         paymentMethod: onlPayment,
         shippingCost: onlShippingNum,
+        codCommission: codComm || null,
         kdvRate: onlKdv,
         baseAmount: onlBaseNum,
         kdvAmount: onlKdvAmt,
@@ -191,9 +195,11 @@ export default function SalesPage() {
         productId: i.productId, name: i.name, qty: i.qty,
         price: parseFloat((i.price * (1 - discountRate / 100)).toFixed(2)),
       }));
+      const shippingNum = parseFloat(saleShipping) || 0;
       await addDoc(collection(db, 'sales'), {
         customer, items, total, note,
         discountRate, currency, exchangeRate: rate,
+        shippingCost: shippingNum || null,
         by: user?.email?.split('@')[0] || 'admin',
         status: 'completed',
         irsaliye: irsaliyeMode ? 'pending' : 'none',
@@ -265,7 +271,7 @@ export default function SalesPage() {
   }
 
   function resetForm() {
-    setCustomer(''); setNote(''); setCart([]); setDiscountEnabled(false); setProductSearch(''); setCurrency('TRY'); setIrsaliyeMode(false);
+    setCustomer(''); setNote(''); setSaleShipping(''); setCart([]); setDiscountEnabled(false); setProductSearch(''); setCurrency('TRY'); setIrsaliyeMode(false);
   }
 
   function formatDate(ts: unknown) {
@@ -840,6 +846,13 @@ export default function SalesPage() {
                   <input className="form-input" value={note} onChange={e => setNote(e.target.value)} placeholder="Opsiyonel not" />
                 </div>
               )}
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label className="form-label">Kargo Ücreti (₺)</label>
+                <input className="form-input" inputMode="decimal" value={saleShipping}
+                  onChange={e => setSaleShipping(e.target.value)}
+                  onFocus={e => e.target.select()}
+                  placeholder="0" />
+              </div>
             </div>
 
             {/* Para Birimi */}
@@ -1349,6 +1362,16 @@ export default function SalesPage() {
                   <div style={{ fontSize: 10, color: 'var(--or)', marginBottom: 2 }}>GENEL TOPLAM</div>
                   <div style={{ fontWeight: 800, fontSize: 16, color: 'var(--or)' }}>₺{onlTotal.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</div>
                 </div>
+              </div>
+            )}
+
+            {onlPayment === 'kapida' && (
+              <div className="form-group" style={{ marginBottom: 12 }}>
+                <label className="form-label">Kapıda Ödeme Komisyonu (₺)</label>
+                <input className="form-input" inputMode="decimal" value={onlCodCommission}
+                  onChange={e => setOnlCodCommission(e.target.value)}
+                  onFocus={e => e.target.select()}
+                  placeholder="0" />
               </div>
             )}
 

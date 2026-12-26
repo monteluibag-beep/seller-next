@@ -80,6 +80,7 @@ export default function ProductionOrdersPage() {
   const [note, setNote] = useState('');
   const [paidAmount, setPaidAmount] = useState('');
   const [saleAmount, setSaleAmount] = useState('');
+  const [orderShipping, setOrderShipping] = useState('');
   const [items, setItems] = useState<{ productId: string; productName: string; photo?: string; qty: number; printOption: string; printCost: number }[]>([]);
   const [productSearch, setProductSearch] = useState('');
   const [kdvRate, setKdvRate] = useState<number | null>(null);
@@ -106,7 +107,7 @@ export default function ProductionOrdersPage() {
   }, []);
 
   function resetForm() {
-    setCustomer(''); setFirmName(''); setNote(''); setPaidAmount(''); setSaleAmount(''); setItems([]); setProductSearch(''); setKdvRate(null);
+    setCustomer(''); setFirmName(''); setNote(''); setPaidAmount(''); setSaleAmount(''); setOrderShipping(''); setItems([]); setProductSearch(''); setKdvRate(null);
   }
 
   const prepRate = settings?.prepaymentRate ?? 30;
@@ -167,6 +168,7 @@ export default function ProductionOrdersPage() {
         totalAmount: items.reduce((s, i) => s + i.printCost, 0),
         saleAmount: saleAmountNum || null,
         kdvRate: kdvRate || null,
+        shippingCost: parseFloat(orderShipping) || null,
         paidAmount: paidAmountNum,
         status: 'new' as ProductionOrderStatus,
         note: note.trim() || null,
@@ -446,6 +448,12 @@ export default function ProductionOrdersPage() {
                 <label className="form-label">Toplam Satış Tutarı (₺)</label>
                 <input className="form-input" type="number" min={0} value={saleAmount} onChange={e => setSaleAmount(e.target.value)} placeholder="0,00" />
               </div>
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label className="form-label">Kargo Ücreti (₺)</label>
+                <input className="form-input" inputMode="decimal" value={orderShipping} onChange={e => setOrderShipping(e.target.value)} onFocus={e => e.target.select()} placeholder="0" />
+              </div>
+            </div>
+            <div className="form-row-2" style={{ marginBottom: 12 }}>
               <div className="form-group" style={{ marginBottom: 0 }}>
                 <label className="form-label">Alınan Ön Ödeme (₺)</label>
                 <input className="form-input" type="number" min={0} value={paidAmount} onChange={e => setPaidAmount(e.target.value)} placeholder="0,00" />
