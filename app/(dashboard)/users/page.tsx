@@ -22,10 +22,11 @@ const ALL_PAGES: { key: PermissionKey; label: string }[] = [
   { key: 'users', label: 'Kullanıcılar' },
   { key: 'settings', label: 'Ayarlar' },
   { key: 'payment', label: 'Ödeme Durumu (Fason)' },
+  { key: 'production-order-delete', label: 'Üretim Siparişi Sil' },
 ];
 
 const DEFAULT_PERMS: Record<string, PermissionKey[]> = {
-  admin: ['products', 'stock', 'sales', 'offers', 'fason', 'atolye', 'tasks', 'my-tasks', 'categories', 'users', 'settings', 'payment'],
+  admin: ['products', 'stock', 'sales', 'offers', 'fason', 'atolye', 'tasks', 'my-tasks', 'categories', 'users', 'settings', 'payment', 'production-order-delete'],
   mudur: ['fason', 'atolye', 'tasks', 'payment'],
   atolye: ['my-tasks'],
   sales: ['products', 'offers', 'sales'],
