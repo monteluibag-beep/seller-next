@@ -5,7 +5,7 @@ import {
   collection, getDocs, addDoc, updateDoc, deleteDoc, doc, serverTimestamp, query, orderBy,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { Offer, OfferItem, Product, MainSettings } from '@/types';
+import type { Offer, OfferItem, Product, MainSettings, AppUser } from '@/types';
 import { useAuth } from '@/hooks/useAuth';
 import { useRates } from '@/hooks/useRates';
 import {
@@ -68,10 +68,17 @@ export default function OffersPage() {
   // Üretime gönder modal
   const [prodModal, setProdModal] = useState<Offer | null>(null);
   const [prodPrepayment, setProdPrepayment] = useState('');
+  const [prodSaticiId, setProdSaticiId] = useState('');
+  const [saticilar, setSaticilar] = useState<AppUser[]>([]);
   const [viewKdv, setViewKdv] = useState<number>(0);
   const [editKdv, setEditKdv] = useState<number>(0);
 
-  useEffect(() => { load(); loadProducts(); loadSettings(); }, []);
+  useEffect(() => {
+    load(); loadProducts(); loadSettings();
+    getDocs(collection(db, 'users')).then(snap => {
+      setSaticilar(snap.docs.map(d => ({ id: d.id, ...d.data() } as AppUser)).filter(u => u.role !== 'atolye' && u.active !== false));
+    });
+  }, []);
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -326,8 +333,8 @@ export default function OffersPage() {
       saleAmount: prodModal.total || null,
       kdvRate: (prodModal as Offer & { kdvRate?: number | null }).kdvRate ?? null,
       shippingCost: null,
-      saticiId: null,
-      saticiName: null,
+      saticiId: prodSaticiId || null,
+      saticiName: saticilar.find(s => s.id === prodSaticiId)?.name || null,
       paidAmount: parseFloat(prodPrepayment) || 0,
       status: 'new',
       note: `Teklif #${prodModal.no} üzerinden oluşturuldu.`,
@@ -336,6 +343,7 @@ export default function OffersPage() {
     });
     setProdModal(null);
     setProdPrepayment('');
+    setProdSaticiId('');
     router.push('/production-orders');
   }
   async function removeOffer(id: string) {
@@ -1344,6 +1352,13 @@ export default function OffersPage() {
                 <span style={{ color: 'var(--text-2)' }}>Önerilen ön ödeme (%{settings?.prepaymentRate ?? 30})</span>
                 <strong style={{ color: '#E85D04' }}>₺{((prodModal.total * (settings?.prepaymentRate ?? 30)) / 100).toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</strong>
               </div>
+            </div>
+            <div className="form-group">
+              <label className="form-label">Satıcı</label>
+              <select className="form-input" value={prodSaticiId} onChange={e => setProdSaticiId(e.target.value)}>
+                <option value="">— Atanmadı —</option>
+                {saticilar.map(s => <option key={s.id} value={s.id!}>{s.name}</option>)}
+              </select>
             </div>
             <div className="form-group">
               <label className="form-label">Alınan Ön Ödeme (₺)</label>
