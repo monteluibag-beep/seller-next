@@ -69,6 +69,7 @@ export default function OffersPage() {
   const [prodModal, setProdModal] = useState<Offer | null>(null);
   const [prodPrepayment, setProdPrepayment] = useState('');
   const [viewKdv, setViewKdv] = useState<number>(0);
+  const [editKdv, setEditKdv] = useState<number>(0);
 
   useEffect(() => { load(); loadProducts(); loadSettings(); }, []);
 
@@ -1082,6 +1083,40 @@ export default function OffersPage() {
                 </div>
               </div>
             )}
+
+            {/* KDV Hesaplama */}
+            <div style={{ marginBottom: 16, border: '1px solid var(--border)', borderRadius: 12, overflow: 'hidden' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '11px 14px', background: 'var(--surface-2)' }}>
+                <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-1)' }}>
+                  KDV Hesapla
+                  {editKdv > 0 && (
+                    <span style={{ marginLeft: 8, fontSize: 11, background: 'rgba(99,102,241,.15)', color: '#6366f1', padding: '1px 8px', borderRadius: 10, fontWeight: 700 }}>%{editKdv}</span>
+                  )}
+                </span>
+                <select value={editKdv} onChange={e => setEditKdv(Number(e.target.value))} className="form-input" style={{ width: 'auto', fontSize: 13, padding: '4px 10px' }}>
+                  <option value={0}>KDV Yok</option>
+                  <option value={1}>%1 KDV</option>
+                  <option value={10}>%10 KDV</option>
+                  <option value={20}>%20 KDV</option>
+                </select>
+              </div>
+              {editKdv > 0 && (
+                <div style={{ padding: '10px 14px', display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
+                    <span style={{ color: 'var(--text-2)' }}>KDV Hariç</span>
+                    <span>{sym}{total.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
+                    <span style={{ color: '#6366f1' }}>KDV (%{editKdv})</span>
+                    <span style={{ color: '#6366f1' }}>+{sym}{(total * editKdv / 100).toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, fontWeight: 700, borderTop: '1px solid var(--border)', paddingTop: 6, marginTop: 2 }}>
+                    <span>KDV Dahil Toplam</span>
+                    <span style={{ color: '#E85D04' }}>{sym}{(total * (1 + editKdv / 100)).toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</span>
+                  </div>
+                </div>
+              )}
+            </div>
 
             {/* Bottom row: discount + totals */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 18 }}>
