@@ -774,16 +774,7 @@ export default function ProductionOrdersPage() {
               Oluşturan: {detailOrder.createdBy} · {formatDate(detailOrder.createdAt)}
             </div>
 
-            <div style={{ display: 'flex', gap: 10, justifyContent: 'space-between', alignItems: 'center' }}>
-              {canDelete ? (
-                <button
-                  onClick={() => setDeleteConfirm(detailOrder)}
-                  style={{ background: 'rgba(239,68,68,.1)', border: 'none', borderRadius: 8, padding: '7px 14px', cursor: 'pointer', color: '#DC2626', fontWeight: 600, fontSize: 13, display: 'flex', alignItems: 'center', gap: 6 }}
-                >
-                  <IconTrash size={14} /> Sil
-                </button>
-              ) : <span />}
-              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', alignItems: 'center', flexWrap: 'wrap' }}>
                 <button className="btn btn-secondary" onClick={() => setDetailId(null)}>Kapat</button>
                 {detailOrder.status === 'shipped' && (() => {
                   const saleNetWa = detailOrder.saleAmount || detailOrder.totalAmount;
@@ -819,7 +810,6 @@ export default function ProductionOrdersPage() {
                     → {statusMeta(nextStatus(detailOrder.status)!).label}
                   </button>
                 )}
-              </div>
             </div>
           </div>
         </div>
