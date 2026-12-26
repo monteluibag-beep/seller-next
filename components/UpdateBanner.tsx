@@ -1,42 +1,28 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 
-const POLL_MS = 2 * 60 * 1000; // 2 dakika
+// Bundle'a build sırasında sabitlenen değer
+const CLIENT_BUILD = process.env.NEXT_PUBLIC_BUILD_ID ?? '';
+const POLL_MS = 2 * 60 * 1000;
 
 export default function UpdateBanner() {
   const [show, setShow] = useState(false);
-  const seenId = useRef<string | null>(null);
 
-  async function checkVersion() {
+  async function check() {
     try {
       const res = await fetch('/api/version', { cache: 'no-store' });
       if (!res.ok) return;
       const { buildId } = await res.json();
-      if (!buildId) return;
-
-      const stored = localStorage.getItem('app-build-id');
-      if (!stored) {
-        // İlk açılış — kaydet, banner gösterme
-        localStorage.setItem('app-build-id', buildId);
-        seenId.current = buildId;
-      } else if (buildId !== stored) {
-        // Yeni deploy var — önceki oturumdan farklı
-        setShow(true);
-      } else {
-        seenId.current = buildId;
-      }
+      if (buildId && CLIENT_BUILD && buildId !== CLIENT_BUILD) setShow(true);
     } catch { /* ağ hatası */ }
   }
 
   useEffect(() => {
-    checkVersion();
-    const interval = setInterval(checkVersion, POLL_MS);
-    const onVisible = () => { if (document.visibilityState === 'visible') checkVersion(); };
-    document.addEventListener('visibilitychange', onVisible);
-    return () => {
-      clearInterval(interval);
-      document.removeEventListener('visibilitychange', onVisible);
-    };
+    check();
+    const t = setInterval(check, POLL_MS);
+    const onFocus = () => check();
+    document.addEventListener('visibilitychange', onFocus);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', onFocus); };
   }, []);
 
   if (!show) return null;
