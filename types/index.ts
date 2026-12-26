@@ -42,6 +42,8 @@ export interface Sale {
   by?: string;
   irsaliye?: 'pending' | 'completed' | 'none';
   shippingCost?: number;
+  saticiId?: string;
+  saticiName?: string;
 }
 
 export interface StockMove {
@@ -78,6 +80,8 @@ export interface ProductionOrder {
   saleAmount?: number;
   kdvRate?: number;
   shippingCost?: number;
+  saticiId?: string;
+  saticiName?: string;
   status: ProductionOrderStatus;
   note?: string;
   createdBy: string;
@@ -108,6 +112,8 @@ export interface OnlineSale {
   note?: string;
   by?: string;
   trackingNo?: string;
+  saticiId?: string;
+  saticiName?: string;
 }
 
 export interface OfferItem {
@@ -194,6 +200,8 @@ export interface HakedisPayment {
   id?: string;
   amount: number;
   month: string; // "2026-01" formatında
+  saticiId: string;
+  saticiName: string;
   note?: string;
   by: string;
   date: unknown;

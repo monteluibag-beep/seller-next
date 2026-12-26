@@ -5,7 +5,7 @@ import {
   doc, updateDoc, increment, deleteDoc,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { Sale, SaleItem, Product, OnlineSale, OnlinePaymentMethod } from '@/types';
+import type { Sale, SaleItem, Product, OnlineSale, OnlinePaymentMethod, AppUser } from '@/types';
 import { useAuth } from '@/hooks/useAuth';
 import { IconPlus, IconX, IconTrash, IconSearch, IconChevronDown, IconScan, IconCheck } from '@tabler/icons-react';
 import { useRates } from '@/hooks/useRates';
@@ -56,10 +56,13 @@ export default function SalesPage() {
   const [onlNote, setOnlNote] = useState('');
   const [onlTracking, setOnlTracking] = useState('');
   const [onlCodCommission, setOnlCodCommission] = useState('');
+  const [onlSaticiId, setOnlSaticiId] = useState('');
   const [open, setOpen] = useState(false);
   const [customer, setCustomer] = useState('');
   const [note, setNote] = useState('');
   const [saleShipping, setSaleShipping] = useState('');
+  const [saleSaticiId, setSaleSaticiId] = useState('');
+  const [saticilar, setSaticilar] = useState<AppUser[]>([]);
   const [currency, setCurrency] = useState<Currency>('TRY');
   const [discountEnabled, setDiscountEnabled] = useState(false);
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -84,7 +87,12 @@ export default function SalesPage() {
   const toForeign = (tryAmt: number) => tryAmt / rate;
   const sym = CUR_SYMBOLS[currency];
 
-  useEffect(() => { load(); loadProducts(); loadOnlineSales(); }, []);
+  useEffect(() => {
+    load(); loadProducts(); loadOnlineSales();
+    getDocs(collection(db, 'users')).then(snap => {
+      setSaticilar(snap.docs.map(d => ({ id: d.id, ...d.data() } as AppUser)).filter(u => u.role !== 'atolye' && u.active !== false));
+    });
+  }, []);
 
   async function loadOnlineSales() {
     setOnlineLoading(true);
@@ -95,7 +103,7 @@ export default function SalesPage() {
 
   function resetOnlineForm() {
     setOnlBuyer(''); setOnlProduct(''); setOnlPayment('havale');
-    setOnlShipping(''); setOnlKdv(20); setOnlBase(''); setOnlNote(''); setOnlTracking(''); setOnlCodCommission('');
+    setOnlShipping(''); setOnlKdv(20); setOnlBase(''); setOnlNote(''); setOnlTracking(''); setOnlCodCommission(''); setOnlSaticiId('');
   }
 
   const onlBaseNum = parseFloat(onlBase) || 0;
@@ -108,6 +116,7 @@ export default function SalesPage() {
     setOnlineSaving(true);
     try {
       const codComm = parseFloat(onlCodCommission) || 0;
+      const onlSatici = saticilar.find(s => s.id === onlSaticiId);
       await addDoc(collection(db, 'online_sales'), {
         buyerName: onlBuyer.trim(),
         productName: onlProduct.trim(),
@@ -120,6 +129,8 @@ export default function SalesPage() {
         total: onlTotal,
         note: onlNote.trim() || null,
         trackingNo: onlTracking.trim() || null,
+        saticiId: onlSatici?.id || null,
+        saticiName: onlSatici?.name || null,
         by: user?.displayName || user?.email?.split('@')[0] || 'admin',
         date: serverTimestamp(),
       });
@@ -196,10 +207,13 @@ export default function SalesPage() {
         price: parseFloat((i.price * (1 - discountRate / 100)).toFixed(2)),
       }));
       const shippingNum = parseFloat(saleShipping) || 0;
+      const saleSatici = saticilar.find(s => s.id === saleSaticiId);
       await addDoc(collection(db, 'sales'), {
         customer, items, total, note,
         discountRate, currency, exchangeRate: rate,
         shippingCost: shippingNum || null,
+        saticiId: saleSatici?.id || null,
+        saticiName: saleSatici?.name || null,
         by: user?.email?.split('@')[0] || 'admin',
         status: 'completed',
         irsaliye: irsaliyeMode ? 'pending' : 'none',
@@ -271,7 +285,7 @@ export default function SalesPage() {
   }
 
   function resetForm() {
-    setCustomer(''); setNote(''); setSaleShipping(''); setCart([]); setDiscountEnabled(false); setProductSearch(''); setCurrency('TRY'); setIrsaliyeMode(false);
+    setCustomer(''); setNote(''); setSaleShipping(''); setSaleSaticiId(''); setCart([]); setDiscountEnabled(false); setProductSearch(''); setCurrency('TRY'); setIrsaliyeMode(false);
   }
 
   function formatDate(ts: unknown) {
@@ -840,6 +854,15 @@ export default function SalesPage() {
                 <label className="form-label">Müşteri Adı *</label>
                 <input className="form-input" value={customer} onChange={e => setCustomer(e.target.value)} placeholder="Müşteri adı" />
               </div>
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label className="form-label">Satıcı</label>
+                <select className="form-input" value={saleSaticiId} onChange={e => setSaleSaticiId(e.target.value)}>
+                  <option value="">— Seçiniz —</option>
+                  {saticilar.map(s => <option key={s.id} value={s.id!}>{s.name}</option>)}
+                </select>
+              </div>
+            </div>
+            <div className="form-row-2" style={{ marginBottom: 12 }}>
               {!irsaliyeMode && (
                 <div className="form-group" style={{ marginBottom: 0 }}>
                   <label className="form-label">Not</label>
@@ -1296,6 +1319,14 @@ export default function SalesPage() {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
               <h3 style={{ fontSize: 16, fontWeight: 700 }}>Yeni Online Satış</h3>
               <button onClick={() => { setOnlineOpen(false); resetOnlineForm(); }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#aaa' }}><IconX size={20} /></button>
+            </div>
+
+            <div className="form-group" style={{ marginBottom: 12 }}>
+              <label className="form-label">Satıcı</label>
+              <select className="form-input" value={onlSaticiId} onChange={e => setOnlSaticiId(e.target.value)}>
+                <option value="">— Seçiniz —</option>
+                {saticilar.map(s => <option key={s.id} value={s.id!}>{s.name}</option>)}
+              </select>
             </div>
 
             <div className="form-row-2" style={{ marginBottom: 12 }}>

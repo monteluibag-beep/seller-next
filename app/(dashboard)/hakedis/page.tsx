@@ -1,21 +1,20 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
   collection, getDocs, addDoc, serverTimestamp, query, orderBy, where,
   Timestamp,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/hooks/useAuth';
-import type { Sale, OnlineSale, ProductionOrder, HakedisPayment } from '@/types';
+import type { Sale, OnlineSale, ProductionOrder, HakedisPayment, AppUser } from '@/types';
 import { IconPlus, IconX, IconChevronLeft, IconChevronRight } from '@tabler/icons-react';
 
 function toDate(ts: unknown): Date | null {
   if (!ts) return null;
   if (ts instanceof Timestamp) return ts.toDate();
   if (ts instanceof Date) return ts;
-  if (typeof ts === 'object' && ts !== null && 'seconds' in ts) {
+  if (typeof ts === 'object' && ts !== null && 'seconds' in ts)
     return new Date((ts as { seconds: number }).seconds * 1000);
-  }
   return null;
 }
 
@@ -45,11 +44,13 @@ export default function HakedisPage() {
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth() + 1);
 
+  const [saticilar, setSaticilar] = useState<AppUser[]>([]);
+  const [selectedSatici, setSelectedSatici] = useState<string>('');
+
   const [rows, setRows] = useState<Row[]>([]);
   const [payments, setPayments] = useState<HakedisPayment[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
 
-  // Ödeme ekleme
   const [payOpen, setPayOpen] = useState(false);
   const [payAmount, setPayAmount] = useState('');
   const [payNote, setPayNote] = useState('');
@@ -61,61 +62,47 @@ export default function HakedisPage() {
 
   const monthKey = `${year}-${String(month).padStart(2, '0')}`;
 
-  useEffect(() => { load(); }, [year, month]);
+  useEffect(() => {
+    getDocs(collection(db, 'users')).then(snap => {
+      const list = snap.docs.map(d => ({ id: d.id, ...d.data() } as AppUser)).filter(u => u.role !== 'atolye' && u.active !== false);
+      setSaticilar(list);
+      if (list.length > 0) setSelectedSatici(list[0].id!);
+    });
+  }, []);
 
-  async function load() {
+  const load = useCallback(async () => {
+    if (!selectedSatici) return;
     setLoading(true);
     const start = new Date(year, month - 1, 1);
     const end = new Date(year, month, 1);
 
     const [salesSnap, onlineSnap, prodSnap, paySnap] = await Promise.all([
-      getDocs(query(collection(db, 'sales'), orderBy('date', 'desc'))),
-      getDocs(query(collection(db, 'online_sales'), orderBy('date', 'desc'))),
-      getDocs(query(collection(db, 'production_orders'), orderBy('createdAt', 'desc'))),
-      getDocs(query(collection(db, 'hakedis_payments'), where('month', '==', monthKey), orderBy('date', 'desc'))),
+      getDocs(query(collection(db, 'sales'), where('saticiId', '==', selectedSatici), orderBy('date', 'desc'))),
+      getDocs(query(collection(db, 'online_sales'), where('saticiId', '==', selectedSatici), orderBy('date', 'desc'))),
+      getDocs(query(collection(db, 'production_orders'), where('saticiId', '==', selectedSatici), orderBy('createdAt', 'desc'))),
+      getDocs(query(collection(db, 'hakedis_payments'), where('saticiId', '==', selectedSatici), where('month', '==', monthKey), orderBy('date', 'desc'))),
     ]);
 
     const result: Row[] = [];
 
-    // Toptan satışlar
     for (const d of salesSnap.docs) {
-      const s = { id: d.id, ...d.data() } as Sale & { cost?: number; exchangeRate?: number };
+      const s = { id: d.id, ...d.data() } as Sale;
       const dt = toDate(s.date);
       if (!dt || dt < start || dt >= end) continue;
-
-      // Kar: her ürün (price - cost)*qty
-      // cost field in SaleItems is not stored directly in Firestore (it was CartItem extension)
-      // We need to compute from items. But SaleItem doesn't store cost.
-      // Revenue = total (after discount already applied)
-      // We'll use the sale's total as revenue; cost must come from products - but we don't have it
-      // For now: hakedis = total - shippingCost (cost not available in stored SaleItems)
       const revenue = s.total || 0;
       const shipping = s.shippingCost || 0;
-      result.push({
-        id: d.id, date: dt, source: 'toptan',
-        label: s.customer,
-        revenue, cost: 0, shipping, codComm: 0,
-        hakedis: revenue - shipping,
-      });
+      result.push({ id: d.id, date: dt, source: 'toptan', label: s.customer, revenue, cost: 0, shipping, codComm: 0, hakedis: revenue - shipping });
     }
 
-    // Online satışlar
     for (const d of onlineSnap.docs) {
       const s = { id: d.id, ...d.data() } as OnlineSale;
       const dt = toDate(s.date);
       if (!dt || dt < start || dt >= end) continue;
       const codComm = s.codCommission || 0;
-      // Revenue = baseAmount (kargo müşteriye yansıtıldı)
       const revenue = s.baseAmount || 0;
-      result.push({
-        id: d.id, date: dt, source: 'online',
-        label: s.buyerName + ' — ' + s.productName,
-        revenue, cost: 0, shipping: s.shippingCost || 0, codComm,
-        hakedis: revenue - codComm,
-      });
+      result.push({ id: d.id, date: dt, source: 'online', label: `${s.buyerName} — ${s.productName}`, revenue, cost: 0, shipping: s.shippingCost || 0, codComm, hakedis: revenue - codComm });
     }
 
-    // Üretim siparişleri
     for (const d of prodSnap.docs) {
       const o = { id: d.id, ...d.data() } as ProductionOrder;
       const dt = toDate(o.createdAt);
@@ -124,28 +111,28 @@ export default function HakedisPage() {
       const cost = o.totalAmount ?? 0;
       const shipping = o.shippingCost || 0;
       if (sale === 0) continue;
-      result.push({
-        id: d.id, date: dt, source: 'uretim',
-        label: `#${o.orderNo} — ${o.customer}`,
-        revenue: sale, cost, shipping, codComm: 0,
-        hakedis: sale - cost - shipping,
-      });
+      result.push({ id: d.id, date: dt, source: 'uretim', label: `#${o.orderNo} — ${o.customer}`, revenue: sale, cost, shipping, codComm: 0, hakedis: sale - cost - shipping });
     }
 
     result.sort((a, b) => b.date.getTime() - a.date.getTime());
     setRows(result);
     setPayments(paySnap.docs.map(d => ({ id: d.id, ...d.data() } as HakedisPayment)));
     setLoading(false);
-  }
+  }, [selectedSatici, year, month, monthKey]);
+
+  useEffect(() => { load(); }, [load]);
 
   async function savePayment() {
     const amt = parseFloat(payAmount);
-    if (!amt || amt <= 0) return;
+    if (!amt || amt <= 0 || !selectedSatici) return;
     setPaySaving(true);
+    const satici = saticilar.find(s => s.id === selectedSatici);
     try {
       await addDoc(collection(db, 'hakedis_payments'), {
         amount: amt,
         month: monthKey,
+        saticiId: selectedSatici,
+        saticiName: satici?.name || '',
         note: payNote.trim() || null,
         by: user?.email?.split('@')[0] || 'admin',
         date: serverTimestamp(),
@@ -159,48 +146,47 @@ export default function HakedisPage() {
     }
   }
 
-  function prevMonth() {
-    if (month === 1) { setYear(y => y - 1); setMonth(12); }
-    else setMonth(m => m - 1);
-  }
-  function nextMonth() {
-    if (month === 12) { setYear(y => y + 1); setMonth(1); }
-    else setMonth(m => m + 1);
-  }
+  function prevMonth() { if (month === 1) { setYear(y => y - 1); setMonth(12); } else setMonth(m => m - 1); }
+  function nextMonth() { if (month === 12) { setYear(y => y + 1); setMonth(1); } else setMonth(m => m + 1); }
 
   const totalHakedis = rows.reduce((s, r) => s + r.hakedis, 0);
   const totalPaid = payments.reduce((s, p) => s + p.amount, 0);
   const kalan = totalHakedis - totalPaid;
 
   const srcLabel: Record<Row['source'], string> = { toptan: 'Toptan', online: 'Online', uretim: 'Üretim' };
-  const srcColor: Record<Row['source'], string> = {
-    toptan: 'rgba(16,185,129,.15)',
-    online: 'rgba(99,102,241,.15)',
-    uretim: 'rgba(232,93,4,.15)',
-  };
-  const srcTextColor: Record<Row['source'], string> = {
-    toptan: '#10b981',
-    online: '#6366f1',
-    uretim: '#E85D04',
-  };
+  const srcColor: Record<Row['source'], string> = { toptan: 'rgba(16,185,129,.15)', online: 'rgba(99,102,241,.15)', uretim: 'rgba(232,93,4,.15)' };
+  const srcTextColor: Record<Row['source'], string> = { toptan: '#10b981', online: '#6366f1', uretim: '#E85D04' };
+
+  const selectedSaticiName = saticilar.find(s => s.id === selectedSatici)?.name || '';
 
   return (
-    <div style={{ maxWidth: 900, margin: '0 auto', padding: '24px 16px' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 24, flexWrap: 'wrap', gap: 12 }}>
-        <h1 style={{ fontSize: 20, fontWeight: 800, margin: 0 }}>Hakediş Takibi</h1>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <button onClick={prevMonth} style={{ background: 'none', border: '1px solid var(--border)', borderRadius: 8, padding: '6px 10px', cursor: 'pointer', color: 'var(--text-1)' }}>
-            <IconChevronLeft size={16} />
-          </button>
-          <span style={{ fontWeight: 700, fontSize: 15, minWidth: 140, textAlign: 'center' }}>{monthLabel(year, month)}</span>
-          <button onClick={nextMonth} style={{ background: 'none', border: '1px solid var(--border)', borderRadius: 8, padding: '6px 10px', cursor: 'pointer', color: 'var(--text-1)' }}>
-            <IconChevronRight size={16} />
-          </button>
+    <div style={{ maxWidth: 960, margin: '0 auto', padding: '24px 16px' }}>
+      <h1 style={{ fontSize: 20, fontWeight: 800, marginBottom: 20 }}>Hakediş Takibi</h1>
+
+      {/* Satıcı + Ay seçici */}
+      <div style={{ display: 'flex', gap: 12, marginBottom: 24, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+        <div style={{ flex: '1 1 200px' }}>
+          <div style={{ fontSize: 11, color: 'var(--text-3)', marginBottom: 6, textTransform: 'uppercase', letterSpacing: .5 }}>Satıcı</div>
+          <select className="form-input" value={selectedSatici} onChange={e => setSelectedSatici(e.target.value)} style={{ fontWeight: 600 }}>
+            {saticilar.map(s => <option key={s.id} value={s.id!}>{s.name}</option>)}
+          </select>
+        </div>
+        <div>
+          <div style={{ fontSize: 11, color: 'var(--text-3)', marginBottom: 6, textTransform: 'uppercase', letterSpacing: .5 }}>Dönem</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <button onClick={prevMonth} style={{ background: 'none', border: '1px solid var(--border)', borderRadius: 8, padding: '6px 10px', cursor: 'pointer', color: 'var(--text-1)' }}>
+              <IconChevronLeft size={16} />
+            </button>
+            <span style={{ fontWeight: 700, fontSize: 15, minWidth: 140, textAlign: 'center' }}>{monthLabel(year, month)}</span>
+            <button onClick={nextMonth} style={{ background: 'none', border: '1px solid var(--border)', borderRadius: 8, padding: '6px 10px', cursor: 'pointer', color: 'var(--text-1)' }}>
+              <IconChevronRight size={16} />
+            </button>
+          </div>
         </div>
       </div>
 
       {/* Özet kartları */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12, marginBottom: 24 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 12, marginBottom: 24 }}>
         {[
           { label: 'Toplam Hakediş', value: totalHakedis, color: '#E85D04' },
           { label: 'Ödenen', value: totalPaid, color: '#10b981' },
@@ -216,12 +202,12 @@ export default function HakedisPage() {
       {/* İşlemler tablosu */}
       <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, overflow: 'hidden', marginBottom: 20 }}>
         <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--border)', fontWeight: 700, fontSize: 14 }}>
-          İşlemler ({rows.length})
+          {selectedSaticiName} — İşlemler ({rows.length})
         </div>
         {loading ? (
           <div style={{ padding: 32, textAlign: 'center', color: 'var(--text-3)' }}>Yükleniyor...</div>
         ) : rows.length === 0 ? (
-          <div style={{ padding: 32, textAlign: 'center', color: 'var(--text-3)' }}>Bu ay kayıt yok.</div>
+          <div style={{ padding: 32, textAlign: 'center', color: 'var(--text-3)' }}>Bu dönem için kayıt yok.</div>
         ) : (
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
@@ -243,7 +229,7 @@ export default function HakedisPage() {
                     <td style={{ padding: '10px 16px', color: 'var(--text-3)', whiteSpace: 'nowrap' }}>
                       {r.date.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit' })}
                     </td>
-                    <td style={{ padding: '10px 16px', color: 'var(--text-1)', maxWidth: 220 }}>
+                    <td style={{ padding: '10px 16px', color: 'var(--text-1)', maxWidth: 200 }}>
                       <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.label}</div>
                     </td>
                     <td style={{ padding: '10px 16px' }}>
@@ -270,9 +256,7 @@ export default function HakedisPage() {
               <tfoot>
                 <tr style={{ borderTop: '2px solid var(--border)', background: 'var(--surface-2)' }}>
                   <td colSpan={7} style={{ padding: '12px 16px', fontWeight: 700, fontSize: 13 }}>Toplam</td>
-                  <td style={{ padding: '12px 16px', textAlign: 'right', fontWeight: 800, fontSize: 15, color: '#E85D04' }}>
-                    ₺{fmt(totalHakedis)}
-                  </td>
+                  <td style={{ padding: '12px 16px', textAlign: 'right', fontWeight: 800, fontSize: 15, color: '#E85D04' }}>₺{fmt(totalHakedis)}</td>
                 </tr>
               </tfoot>
             </table>
@@ -283,7 +267,7 @@ export default function HakedisPage() {
       {/* Ödemeler */}
       <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 12, overflow: 'hidden' }}>
         <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span style={{ fontWeight: 700, fontSize: 14 }}>Alınan Ödemeler</span>
+          <span style={{ fontWeight: 700, fontSize: 14 }}>Alınan Ödemeler — {selectedSaticiName}</span>
           <button className="btn btn-primary btn-sm" onClick={() => setPayOpen(true)} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
             <IconPlus size={15} /> Ödeme Al
           </button>
@@ -302,9 +286,7 @@ export default function HakedisPage() {
             <tbody>
               {payments.map(p => (
                 <tr key={p.id} style={{ borderTop: '1px solid var(--border)' }}>
-                  <td style={{ padding: '10px 16px', color: 'var(--text-3)' }}>
-                    {toDate(p.date)?.toLocaleDateString('tr-TR') || '—'}
-                  </td>
+                  <td style={{ padding: '10px 16px', color: 'var(--text-3)' }}>{toDate(p.date)?.toLocaleDateString('tr-TR') || '—'}</td>
                   <td style={{ padding: '10px 16px', color: 'var(--text-2)' }}>{p.note || '—'}</td>
                   <td style={{ padding: '10px 16px', textAlign: 'right', fontWeight: 700, color: '#10b981' }}>₺{fmt(p.amount)}</td>
                 </tr>
@@ -319,10 +301,10 @@ export default function HakedisPage() {
           </table>
         )}
 
-        {kalan !== 0 && (
+        {totalHakedis > 0 && (
           <div style={{ padding: '12px 20px', background: kalan > 0 ? 'rgba(245,158,11,.08)' : 'rgba(16,185,129,.08)', borderTop: '1px solid var(--border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span style={{ fontWeight: 600, fontSize: 13, color: kalan > 0 ? '#f59e0b' : '#10b981' }}>
-              {kalan > 0 ? '⏳ Kalan Hakediş' : '✅ Fazla Ödeme'}
+              {kalan > 0 ? '⏳ Kalan Hakediş' : kalan < 0 ? '⚠️ Fazla Ödeme' : '✅ Tamamlandı'}
             </span>
             <span style={{ fontWeight: 800, fontSize: 16, color: kalan > 0 ? '#f59e0b' : '#10b981' }}>₺{fmt(Math.abs(kalan))}</span>
           </div>
@@ -334,7 +316,7 @@ export default function HakedisPage() {
         <div className="modal-overlay">
           <div className="modal-box" style={{ maxWidth: 400 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-              <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0 }}>Ödeme Al</h3>
+              <h3 style={{ fontSize: 16, fontWeight: 700, margin: 0 }}>Ödeme Al — {selectedSaticiName}</h3>
               <button onClick={() => { setPayOpen(false); setPayAmount(''); setPayNote(''); }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#aaa' }}>
                 <IconX size={20} />
               </button>

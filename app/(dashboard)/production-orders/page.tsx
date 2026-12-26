@@ -81,6 +81,8 @@ export default function ProductionOrdersPage() {
   const [paidAmount, setPaidAmount] = useState('');
   const [saleAmount, setSaleAmount] = useState('');
   const [orderShipping, setOrderShipping] = useState('');
+  const [orderSaticiId, setOrderSaticiId] = useState('');
+  const [saticilar, setSaticilar] = useState<AppUser[]>([]);
   const [items, setItems] = useState<{ productId: string; productName: string; photo?: string; qty: number; printOption: string; printCost: number }[]>([]);
   const [productSearch, setProductSearch] = useState('');
   const [kdvRate, setKdvRate] = useState<number | null>(null);
@@ -96,6 +98,9 @@ export default function ProductionOrdersPage() {
       setProducts(prodSnap.docs.map(d => ({ id: d.id, ...d.data() } as Product)));
       if (settSnap.exists()) setSettings(settSnap.data() as MainSettings);
       setWorkers(workersSnap.docs.map(d => ({ id: d.id, ...d.data() } as AppUser)));
+      getDocs(collection(db, 'users')).then(snap => {
+        setSaticilar(snap.docs.map(d => ({ id: d.id, ...d.data() } as AppUser)).filter(u => u.role !== 'atolye' && u.active !== false));
+      });
     }).finally(() => setLoading(false));
     // Yetki kontrolü
     getDoc(doc(db, 'settings', 'permissions')).then(snap => {
@@ -107,7 +112,7 @@ export default function ProductionOrdersPage() {
   }, []);
 
   function resetForm() {
-    setCustomer(''); setFirmName(''); setNote(''); setPaidAmount(''); setSaleAmount(''); setOrderShipping(''); setItems([]); setProductSearch(''); setKdvRate(null);
+    setCustomer(''); setFirmName(''); setNote(''); setPaidAmount(''); setSaleAmount(''); setOrderShipping(''); setOrderSaticiId(''); setItems([]); setProductSearch(''); setKdvRate(null);
   }
 
   const prepRate = settings?.prepaymentRate ?? 30;
@@ -169,6 +174,8 @@ export default function ProductionOrdersPage() {
         saleAmount: saleAmountNum || null,
         kdvRate: kdvRate || null,
         shippingCost: parseFloat(orderShipping) || null,
+        saticiId: saticilar.find(s => s.id === orderSaticiId)?.id || null,
+        saticiName: saticilar.find(s => s.id === orderSaticiId)?.name || null,
         paidAmount: paidAmountNum,
         status: 'new' as ProductionOrderStatus,
         note: note.trim() || null,
@@ -457,6 +464,13 @@ export default function ProductionOrdersPage() {
               <div className="form-group" style={{ marginBottom: 0 }}>
                 <label className="form-label">Alınan Ön Ödeme (₺)</label>
                 <input className="form-input" type="number" min={0} value={paidAmount} onChange={e => setPaidAmount(e.target.value)} placeholder="0,00" />
+              </div>
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label className="form-label">Satıcı</label>
+                <select className="form-input" value={orderSaticiId} onChange={e => setOrderSaticiId(e.target.value)}>
+                  <option value="">— Seçiniz —</option>
+                  {saticilar.map(s => <option key={s.id} value={s.id!}>{s.name}</option>)}
+                </select>
               </div>
             </div>
 
