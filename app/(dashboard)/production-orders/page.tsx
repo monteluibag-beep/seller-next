@@ -117,10 +117,10 @@ export default function ProductionOrdersPage() {
   }
 
   const prepRate = settings?.prepaymentRate ?? 30;
-  const saleAmountNum = parseFloat(saleAmount) || 0;
+  const saleAmountNum = parseFloat(saleAmount) || 0; // KDV dahil tutar
   const paidAmountNum = parseFloat(paidAmount) || 0;
-  const kdvAmount = kdvRate ? saleAmountNum * kdvRate / 100 : 0;
-  const totalWithKdv = saleAmountNum + kdvAmount;
+  const saleAmountNet = kdvRate !== null && kdvRate > 0 ? saleAmountNum / (1 + kdvRate / 100) : saleAmountNum; // KDV hariç
+  const kdvAmount = saleAmountNum - saleAmountNet;
   const remaining = saleAmountNum - paidAmountNum;
   const minPrepayment = saleAmountNum * prepRate / 100;
   const prepaymentWarning = saleAmountNum > 0 && paidAmountNum < minPrepayment;
@@ -519,7 +519,7 @@ export default function ProductionOrdersPage() {
             {/* Tutar bloğu */}
             <div className="form-row-2" style={{ marginBottom: 12 }}>
               <div className="form-group" style={{ marginBottom: 0 }}>
-                <label className="form-label">Toplam Satış Tutarı (₺)</label>
+                <label className="form-label">Toplam Satış Tutarı — KDV Dahil (₺)</label>
                 <input className="form-input" type="number" min={0} value={saleAmount} onChange={e => setSaleAmount(e.target.value)} placeholder="0,00" />
               </div>
               <div className="form-group" style={{ marginBottom: 0 }}>
@@ -560,15 +560,15 @@ export default function ProductionOrdersPage() {
                     <option value="20">%20 KDV</option>
                   </select>
                 </div>
-                {kdvRate !== null && (
+                {kdvRate !== null && kdvRate > 0 && (
                   <div style={{ display: 'flex', gap: 10, marginBottom: 8 }}>
                     <div style={{ flex: 1, background: '#6366f110', border: '1px solid #6366f130', borderRadius: 8, padding: '8px 12px', textAlign: 'center' }}>
-                      <div style={{ fontSize: 10, color: '#6366f1', marginBottom: 2 }}>KDV (%{kdvRate})</div>
+                      <div style={{ fontSize: 10, color: '#6366f1', marginBottom: 2 }}>KDV TUTARI (%{kdvRate})</div>
                       <div style={{ fontWeight: 800, fontSize: 15, color: '#6366f1' }}>₺{kdvAmount.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</div>
                     </div>
                     <div style={{ flex: 1, background: 'var(--surface-2)', borderRadius: 8, padding: '8px 12px', textAlign: 'center' }}>
-                      <div style={{ fontSize: 10, color: 'var(--text-3)', marginBottom: 2 }}>KDV DAHİL FATURA TUTARI</div>
-                      <div style={{ fontWeight: 800, fontSize: 15 }}>₺{totalWithKdv.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</div>
+                      <div style={{ fontSize: 10, color: 'var(--text-3)', marginBottom: 2 }}>KDV HARİÇ TUTAR (HAKEDİŞ)</div>
+                      <div style={{ fontWeight: 800, fontSize: 15 }}>₺{saleAmountNet.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</div>
                     </div>
                   </div>
                 )}
