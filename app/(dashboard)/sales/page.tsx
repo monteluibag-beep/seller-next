@@ -1193,16 +1193,17 @@ export default function SalesPage() {
                 <div style={{ background: 'var(--surface-2)', borderRadius: 10, padding: '12px 14px', marginTop: 12 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
                     <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-2)' }}>KDV Hesapla</span>
-                    <div style={{ display: 'flex', gap: 6 }}>
-                      {[0, 1, 10, 20].map(r => (
-                        <button key={r} onClick={() => setDetailKdv(r)} style={{
-                          padding: '4px 10px', borderRadius: 6, border: '1px solid', cursor: 'pointer', fontSize: 12, fontWeight: 700,
-                          borderColor: detailKdv === r ? '#6366f1' : 'var(--border)',
-                          background: detailKdv === r ? '#6366f115' : 'transparent',
-                          color: detailKdv === r ? '#6366f1' : 'var(--text-3)',
-                        }}>{r === 0 ? 'Yok' : `%${r}`}</button>
-                      ))}
-                    </div>
+                    <select
+                      value={detailKdv}
+                      onChange={e => setDetailKdv(Number(e.target.value))}
+                      className="form-input"
+                      style={{ width: 'auto', fontSize: 13, padding: '4px 10px' }}
+                    >
+                      <option value={0}>KDV Yok</option>
+                      <option value={1}>%1 KDV</option>
+                      <option value={10}>%10 KDV</option>
+                      <option value={20}>%20 KDV</option>
+                    </select>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 4 }}>
                     <span style={{ color: 'var(--text-2)' }}>KDV Hariç</span>
