@@ -221,6 +221,7 @@ export default function OffersPage() {
     prevCurrencyRef.current = offerCurrency;
     setDiscountEnabled(offer.discountEnabled ?? false);
     setShowSubtotal(offer.showSubtotal !== false);
+    setEditKdv((offer as Offer & { kdvRate?: number | null }).kdvRate ?? 0);
     setItems(loadedItems);
     setOpen(true);
   }
@@ -241,6 +242,7 @@ export default function OffersPage() {
           customer, note,
           items: itemsToSave,
           total: totalTRY,
+          kdvRate: editKdv > 0 ? editKdv : null,
           currency, exchangeRate: currency !== 'TRY' ? rates[currency as keyof typeof rates] : 1,
           discountEnabled, discountRate,
           showSubtotal,
@@ -252,6 +254,7 @@ export default function OffersPage() {
           by: user?.displayName || user?.email?.split('@')[0] || 'admin',
           items: itemsToSave,
           total: totalTRY,
+          kdvRate: editKdv > 0 ? editKdv : null,
           currency, exchangeRate: currency !== 'TRY' ? rates[currency as keyof typeof rates] : 1,
           discountEnabled, discountRate,
           showSubtotal,
@@ -275,6 +278,7 @@ export default function OffersPage() {
     setShowSubtotal(true);
     setEditingOffer(null);
     setSelectedOfferOptions({});
+    setEditKdv(0);
   }
 
   async function approve(id: string) {
@@ -311,7 +315,7 @@ export default function OffersPage() {
       items: orderItems,
       totalAmount: 0,
       saleAmount: prodModal.total || null,
-      kdvRate: null,
+      kdvRate: (prodModal as Offer & { kdvRate?: number | null }).kdvRate ?? null,
       shippingCost: null,
       saticiId: null,
       saticiName: null,
