@@ -1177,42 +1177,35 @@ export default function OffersPage() {
               </tbody>
             </table>
             {/* KDV hesaplama */}
-            {(() => {
-              const sym = CURRENCY_SYMBOLS[(viewOffer as Offer & {currency?: Currency}).currency ?? 'TRY'] ?? '₺';
-              const kdvAmt = viewKdv > 0 ? viewOffer.total * viewKdv / 100 : 0;
-              const gross = viewOffer.total + kdvAmt;
-              return (
-                <div style={{ background: 'var(--surface-2)', borderRadius: 10, padding: '12px 14px', marginBottom: 16 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                    <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-2)' }}>KDV Hesapla</span>
-                    <div style={{ display: 'flex', gap: 6 }}>
-                      {[0, 1, 10, 20].map(r => (
-                        <button key={r} onClick={() => setViewKdv(r)} style={{
-                          padding: '4px 10px', borderRadius: 6, border: '1px solid', cursor: 'pointer', fontSize: 12, fontWeight: 700,
-                          borderColor: viewKdv === r ? '#6366f1' : 'var(--border)',
-                          background: viewKdv === r ? '#6366f115' : 'transparent',
-                          color: viewKdv === r ? '#6366f1' : 'var(--text-3)',
-                        }}>{r === 0 ? 'Yok' : `%${r}`}</button>
-                      ))}
-                    </div>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 4 }}>
-                    <span style={{ color: 'var(--text-2)' }}>KDV Hariç</span>
-                    <strong>{sym}{viewOffer.total.toFixed(2)}</strong>
-                  </div>
-                  {viewKdv > 0 && (
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 4 }}>
-                      <span style={{ color: '#6366f1' }}>KDV (%{viewKdv})</span>
-                      <strong style={{ color: '#6366f1' }}>+{sym}{kdvAmt.toFixed(2)}</strong>
-                    </div>
-                  )}
-                  <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid var(--border)', paddingTop: 8, marginTop: 4 }}>
-                    <span style={{ fontWeight: 700 }}>KDV Dahil Toplam</span>
-                    <strong style={{ fontSize: 16, color: 'var(--or)' }}>{sym}{gross.toFixed(2)}</strong>
-                  </div>
+            <div style={{ background: 'var(--surface-2)', borderRadius: 10, padding: '12px 14px', marginBottom: 16 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-2)' }}>KDV Hesapla</span>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  {[0, 1, 10, 20].map(r => (
+                    <button key={r} onClick={() => setViewKdv(r)} style={{
+                      padding: '4px 10px', borderRadius: 6, border: '1px solid', cursor: 'pointer', fontSize: 12, fontWeight: 700,
+                      borderColor: viewKdv === r ? '#6366f1' : 'var(--border)',
+                      background: viewKdv === r ? '#6366f115' : 'transparent',
+                      color: viewKdv === r ? '#6366f1' : 'var(--text-3)',
+                    }}>{r === 0 ? 'Yok' : `%${r}`}</button>
+                  ))}
                 </div>
-              );
-            })()}
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 4 }}>
+                <span style={{ color: 'var(--text-2)' }}>KDV Hariç</span>
+                <strong>{CURRENCY_SYMBOLS[(viewOffer as Offer & {currency?: Currency}).currency ?? 'TRY'] ?? '₺'}{viewOffer.total.toFixed(2)}</strong>
+              </div>
+              {viewKdv > 0 && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 4 }}>
+                  <span style={{ color: '#6366f1' }}>KDV (%{viewKdv})</span>
+                  <strong style={{ color: '#6366f1' }}>+{CURRENCY_SYMBOLS[(viewOffer as Offer & {currency?: Currency}).currency ?? 'TRY'] ?? '₺'}{(viewOffer.total * viewKdv / 100).toFixed(2)}</strong>
+                </div>
+              )}
+              <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid var(--border)', paddingTop: 8, marginTop: 4 }}>
+                <span style={{ fontWeight: 700 }}>KDV Dahil Toplam</span>
+                <strong style={{ fontSize: 16, color: 'var(--or)' }}>{CURRENCY_SYMBOLS[(viewOffer as Offer & {currency?: Currency}).currency ?? 'TRY'] ?? '₺'}{(viewOffer.total + (viewKdv > 0 ? viewOffer.total * viewKdv / 100 : 0)).toFixed(2)}</strong>
+              </div>
+            </div>
             <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
               <button className="btn btn-secondary btn-sm" onClick={() => { setViewId(null); openPdfPreview(viewOffer); }} disabled={pdfLoading === viewOffer.id}>
                 {pdfLoading === viewOffer.id ? <IconLoader2 size={13} style={{ animation: 'spin 1s linear infinite' }} /> : <IconPrinter size={13} />} PDF Önizle &amp; Paylaş
