@@ -758,8 +758,8 @@ export default function ProductionOrdersPage() {
                       value={kdv ?? ''}
                       onChange={async e => {
                         const val = e.target.value === '' ? null : Number(e.target.value);
-                        await updateDoc(doc(db, 'production_orders', detailOrder.id!), { kdvRate: val });
-                        setOrders(prev => prev.map(o => o.id === detailOrder.id ? { ...o, kdvRate: val } : o));
+                        await updateDoc(doc(db, 'production_orders', detailOrder.id!), { kdvRate: val ?? null });
+                        setOrders(prev => prev.map(o => o.id === detailOrder.id ? { ...o, kdvRate: val ?? undefined } : o));
                       }}
                       className="form-input"
                       style={{ width: 'auto', fontSize: 12, padding: '3px 8px' }}
