@@ -721,8 +721,23 @@ export default function ProductionOrdersPage() {
               const paidPct = saleGross > 0 ? Math.min(100, (paid / saleGross) * 100) : 0;
               return (
                 <div style={{ border: '1px solid var(--border)', borderRadius: 12, overflow: 'hidden', marginBottom: 16 }}>
-                  <div style={{ padding: '10px 14px', background: 'var(--surface-2)', fontSize: 11, fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: .5 }}>
-                    Ödeme Durumu
+                  <div style={{ padding: '10px 14px', background: 'var(--surface-2)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: .5 }}>Ödeme Durumu</span>
+                    <select
+                      value={kdv ?? ''}
+                      onChange={async e => {
+                        const val = e.target.value === '' ? null : Number(e.target.value);
+                        await updateDoc(doc(db, 'production_orders', detailOrder.id!), { kdvRate: val });
+                        setOrders(prev => prev.map(o => o.id === detailOrder.id ? { ...o, kdvRate: val } : o));
+                      }}
+                      className="form-input"
+                      style={{ width: 'auto', fontSize: 12, padding: '3px 8px' }}
+                    >
+                      <option value="">KDV Yok</option>
+                      <option value="1">%1 KDV</option>
+                      <option value="10">%10 KDV</option>
+                      <option value="20">%20 KDV</option>
+                    </select>
                   </div>
                   <div style={{ padding: '12px 14px' }}>
                     {/* KDV hariç satış tutarı */}
