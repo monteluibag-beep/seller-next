@@ -102,7 +102,10 @@ export default function ProductionOrdersPage() {
         setSaticilar(snap.docs.map(d => ({ id: d.id, ...d.data() } as AppUser)).filter(u => u.role !== 'atolye' && u.active !== false));
       });
     }).finally(() => setLoading(false));
-    // Yetki kontrolü
+  }, []);
+
+  useEffect(() => {
+    if (!role) return;
     if (role === 'admin' || role === 'mudur') { setCanDelete(true); return; }
     getDoc(doc(db, 'settings', 'permissions')).then(snap => {
       if (!snap.exists()) { setCanDelete(false); return; }
@@ -110,7 +113,7 @@ export default function ProductionOrdersPage() {
       const rolePerms: string[] = data[role || ''] || [];
       setCanDelete(rolePerms.includes('production-order-delete'));
     }).catch(() => setCanDelete(false));
-  }, []);
+  }, [role]);
 
   function resetForm() {
     setCustomer(''); setFirmName(''); setNote(''); setPaidAmount(''); setSaleAmount(''); setOrderShipping(''); setOrderSaticiId(''); setItems([]); setProductSearch(''); setKdvRate(null);
