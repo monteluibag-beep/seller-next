@@ -775,6 +775,7 @@ export default function ProductionOrdersPage() {
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13, marginBottom: 6 }}>
                       <span style={{ color: 'var(--text-2)' }}>Satış Tutarı (KDV Hariç)</span>
                       <input
+                        key={saleNet}
                         type="number"
                         defaultValue={saleNet}
                         onBlur={async e => {
