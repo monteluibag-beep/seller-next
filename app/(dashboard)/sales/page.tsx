@@ -166,8 +166,16 @@ export default function SalesPage() {
   }
 
   function updateQty(pid: string, qty: number) {
-    if (qty < 1) return;
-    setCart(c => c.map(i => i.productId === pid ? { ...i, qty } : i));
+    if (qty < 0) return;
+    setCart(c => c.map(i => {
+      if (i.productId !== pid) return i;
+      // Toplam adet = bu ürünün yeni adedi + diğerlerinin adedi
+      const otherQty = c.filter(x => x.productId !== pid).reduce((s, x) => s + x.qty, 0);
+      const newTotal = otherQty + qty;
+      const newDiscount = discountEnabled ? getDiscount(newTotal) : 0;
+      const autoPrice = i.listPrice * (1 - newDiscount / 100);
+      return { ...i, qty, price: autoPrice };
+    }));
   }
 
   function updatePrice(pid: string, price: number) {
@@ -909,12 +917,16 @@ export default function SalesPage() {
                       {cart.map(item => {
                         const unitForeign  = toForeign(item.price);
                         const totalForeign = toForeign(item.price * item.qty);
+                        const itemProfit = (item.price - item.cost) * item.qty;
+                        const itemProfitRate = item.price > 0 ? ((item.price - item.cost) / item.price * 100) : 0;
                         return (
                           <tr key={item.productId}>
                             <td style={{ fontWeight: 500 }}>{item.name}</td>
                             <td style={{ textAlign: 'center' }}>
-                              <input type="number" min={1} value={item.qty}
-                                onChange={e => updateQty(item.productId, parseInt(e.target.value) || 1)}
+                              <input type="number" min={1} value={item.qty || ''}
+                                onChange={e => updateQty(item.productId, parseInt(e.target.value) || 0)}
+                                onBlur={e => { if (!parseInt(e.target.value)) updateQty(item.productId, 1); }}
+                                onFocus={e => e.target.select()}
                                 style={{ width: 65, padding: '4px 8px', border: '1px solid var(--border)', borderRadius: 6, fontSize: 13, background: 'var(--bg)', color: 'var(--text-1)', textAlign: 'center' }} />
                             </td>
                             <td style={{ textAlign: 'right' }}>
@@ -924,6 +936,7 @@ export default function SalesPage() {
                                   const val = parseFloat(e.target.value.replace(',', '.')) || 0;
                                   updatePrice(item.productId, currency === 'TRY' ? val : val * rate);
                                 }}
+                                onFocus={e => e.target.select()}
                                 style={{ width: 100, padding: '4px 8px', border: '1px solid var(--border)', borderRadius: 6, fontSize: 13, background: 'var(--bg)', color: 'var(--text-1)', textAlign: 'right' }} />
                             </td>
                             <td style={{ textAlign: 'right', fontWeight: 700, color: '#E85D04' }}>
@@ -931,6 +944,11 @@ export default function SalesPage() {
                               <div style={{ fontSize: 10, color: 'var(--text-3)', fontWeight: 400 }}>
                                 {item.qty} × {sym}{unitForeign.toFixed(2)}
                               </div>
+                              {role !== 'atolye' && item.cost > 0 && (
+                                <div style={{ fontSize: 10, color: itemProfit >= 0 ? '#16a34a' : '#DC2626', fontWeight: 600, marginTop: 2 }}>
+                                  Kar: ₺{itemProfit.toFixed(0)} (%{itemProfitRate.toFixed(0)})
+                                </div>
+                              )}
                             </td>
                             <td>
                               <button onClick={() => removeFromCart(item.productId)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#DC2626' }}>
@@ -948,8 +966,10 @@ export default function SalesPage() {
                   {cart.map(item => {
                     const unitForeign  = toForeign(item.price);
                     const totalForeign = toForeign(item.price * item.qty);
+                    const itemProfit = (item.price - item.cost) * item.qty;
+                    const itemProfitRate = item.price > 0 ? ((item.price - item.cost) / item.price * 100) : 0;
                     return (
-                      <div key={item.productId} style={{ background: 'var(--bg)', borderRadius: 8, padding: '10px 12px', border: '1px solid var(--border)' }}>
+                      <div key={item.productId} style={{ background: 'var(--bg)', borderRadius: 8, padding: '10px 12px', border: '1px solid var(--border)', marginBottom: 8 }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 10 }}>
                           <span style={{ fontWeight: 600, fontSize: 13, color: 'var(--text-1)', flex: 1, paddingRight: 8 }}>{item.name}</span>
                           <button onClick={() => removeFromCart(item.productId)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#DC2626', flexShrink: 0 }}>
@@ -959,7 +979,10 @@ export default function SalesPage() {
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                           <div>
                             <div style={{ fontSize: 10, color: 'var(--text-3)', marginBottom: 3 }}>ADET</div>
-                            <input type="number" min={1} value={item.qty} onChange={e => updateQty(item.productId, parseInt(e.target.value) || 1)}
+                            <input type="number" min={1} value={item.qty || ''}
+                              onChange={e => updateQty(item.productId, parseInt(e.target.value) || 0)}
+                              onBlur={e => { if (!parseInt(e.target.value)) updateQty(item.productId, 1); }}
+                              onFocus={e => e.target.select()}
                               className="form-input" style={{ padding: '6px 10px', fontSize: 14, textAlign: 'center' }} />
                           </div>
                           <div>
@@ -970,6 +993,7 @@ export default function SalesPage() {
                                 const val = parseFloat(e.target.value.replace(',', '.')) || 0;
                                 updatePrice(item.productId, currency === 'TRY' ? val : val * rate);
                               }}
+                              onFocus={e => e.target.select()}
                               className="form-input" style={{ padding: '6px 10px', fontSize: 14, textAlign: 'right' }} />
                           </div>
                         </div>
@@ -977,9 +1001,16 @@ export default function SalesPage() {
                           <span style={{ fontSize: 11, color: 'var(--text-3)' }}>
                             {item.qty} × {sym}{unitForeign.toFixed(2)}
                           </span>
-                          <span style={{ fontWeight: 700, color: '#E85D04', fontSize: 14 }}>
-                            = {sym}{totalForeign.toFixed(2)}
-                          </span>
+                          <div style={{ textAlign: 'right' }}>
+                            <span style={{ fontWeight: 700, color: '#E85D04', fontSize: 14 }}>
+                              = {sym}{totalForeign.toFixed(2)}
+                            </span>
+                            {role !== 'atolye' && item.cost > 0 && (
+                              <div style={{ fontSize: 11, color: itemProfit >= 0 ? '#16a34a' : '#DC2626', fontWeight: 600 }}>
+                                Kar: ₺{itemProfit.toFixed(0)} (%{itemProfitRate.toFixed(0)})
+                              </div>
+                            )}
+                          </div>
                         </div>
                       </div>
                     );
@@ -1010,7 +1041,7 @@ export default function SalesPage() {
                   {sym}{toForeign(total).toLocaleString('tr-TR', { minimumFractionDigits: 2 })}
                   {currency !== 'TRY' && <span style={{ fontSize: 12, color: 'var(--text-3)', fontWeight: 400, marginLeft: 6 }}>≈ ₺{total.toFixed(2)}</span>}
                 </div>
-                <div style={{ fontSize: 11, color: profit >= 0 ? '#16A34A' : '#DC2626' }}>Kâr: ₺{profit.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</div>
+                {role !== 'atolye' && <div style={{ fontSize: 11, color: profit >= 0 ? '#16A34A' : '#DC2626' }}>Kâr: ₺{profit.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</div>}
               </div>
             </div>
 
