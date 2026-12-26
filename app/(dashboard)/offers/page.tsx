@@ -1,5 +1,6 @@
 'use client';
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
 import {
   collection, getDocs, addDoc, updateDoc, deleteDoc, doc, serverTimestamp, query, orderBy,
 } from 'firebase/firestore';
@@ -10,7 +11,7 @@ import { useRates } from '@/hooks/useRates';
 import {
   IconPlus, IconX, IconTrash, IconSearch, IconCheck, IconFileText,
   IconBrandWhatsapp, IconMail, IconPrinter, IconChevronDown,
-  IconTrendingUp, IconLoader2, IconUserCheck, IconEdit,
+  IconTrendingUp, IconLoader2, IconUserCheck, IconEdit, IconBuildingFactory2,
 } from '@tabler/icons-react';
 import { generateOfferHtml } from '@/lib/offerPdf';
 import Pagination from '@/components/Pagination';
@@ -31,6 +32,7 @@ function getDiscount(qty: number, discounts = DEFAULT_DISCOUNTS): number {
 export default function OffersPage() {
   const { user } = useAuth();
   const { rates } = useRates();
+  const router = useRouter();
   const [offers, setOffers] = useState<Offer[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [settings, setSettings] = useState<MainSettings | null>(null);
@@ -276,6 +278,38 @@ export default function OffersPage() {
     load();
   }
   async function reject(id: string) { await updateDoc(doc(db, 'offers', id), { status: 'rejected' }); load(); }
+
+  async function sendToProduction(offer: Offer) {
+    const now = new Date();
+    const orderNo = `ÜS-${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}-${String(now.getHours()).padStart(2,'0')}${String(now.getMinutes()).padStart(2,'0')}`;
+    const items = offer.items.map(i => ({
+      productId: i.productId,
+      productName: i.name,
+      photo: (i as OfferItem & { photo?: string }).photo || null,
+      qty: i.qty,
+      actualQty: null,
+      printOption: null,
+      printCost: 0,
+    }));
+    await addDoc(collection(db, 'production_orders'), {
+      orderNo,
+      customer: offer.customer,
+      firmName: null,
+      items,
+      totalAmount: 0,
+      saleAmount: offer.total || null,
+      kdvRate: null,
+      shippingCost: null,
+      saticiId: null,
+      saticiName: null,
+      paidAmount: 0,
+      status: 'new',
+      note: `Teklif #${offer.no} üzerinden oluşturuldu.`,
+      createdBy: user?.displayName || user?.email || 'Bilinmiyor',
+      createdAt: serverTimestamp(),
+    });
+    router.push('/production-orders');
+  }
   async function removeOffer(id: string) {
     if (!confirm('Bu teklifi silmek istediğinize emin misiniz?')) return;
     await deleteDoc(doc(db, 'offers', id));
@@ -576,6 +610,11 @@ export default function OffersPage() {
                               <button className="btn btn-sm" style={{ background: 'rgba(239,68,68,.1)', color: '#F87171' }} onClick={() => reject(o.id!)} title="Reddet"><IconX size={13} /></button>
                             </>
                           )}
+                          {o.status === 'approved' && (
+                            <button className="btn btn-sm" style={{ background: 'rgba(232,93,4,.12)', color: '#E85D04', gap: 4, display: 'flex', alignItems: 'center' }} onClick={() => sendToProduction(o)} title="Üretime Gönder">
+                              <IconBuildingFactory2 size={13} />
+                            </button>
+                          )}
                           <button className="btn btn-sm" style={{ background: 'rgba(239,68,68,.1)', color: '#F87171' }} onClick={() => removeOffer(o.id!)} title="Teklifi Sil"><IconTrash size={13} /></button>
                         </div>
                       </td>
@@ -631,6 +670,11 @@ export default function OffersPage() {
                           <button className="btn btn-sm" style={{ background: 'rgba(34,197,94,.12)', color: '#4ADE80' }} onClick={() => approve(o.id!)} title="Onayla"><IconCheck size={13} /></button>
                           <button className="btn btn-sm" style={{ background: 'rgba(239,68,68,.1)', color: '#F87171' }} onClick={() => reject(o.id!)} title="Reddet"><IconX size={13} /></button>
                         </>
+                      )}
+                      {o.status === 'approved' && (
+                        <button className="btn btn-sm" style={{ background: 'rgba(232,93,4,.12)', color: '#E85D04' }} onClick={() => sendToProduction(o)} title="Üretime Gönder">
+                          <IconBuildingFactory2 size={13} />
+                        </button>
                       )}
                       <button className="btn btn-sm" style={{ background: 'rgba(239,68,68,.1)', color: '#F87171' }} onClick={() => removeOffer(o.id!)} title="Sil"><IconTrash size={13} /></button>
                     </div>
@@ -1132,6 +1176,11 @@ export default function OffersPage() {
                     <IconX size={13} /> Reddet
                   </button>
                 </>
+              )}
+              {viewOffer.status === 'approved' && (
+                <button className="btn btn-sm" style={{ background: 'rgba(232,93,4,.12)', color: '#E85D04', display: 'flex', alignItems: 'center', gap: 5 }} onClick={() => sendToProduction(viewOffer)}>
+                  <IconBuildingFactory2 size={14} /> Üretime Gönder
+                </button>
               )}
             </div>
           </div>
