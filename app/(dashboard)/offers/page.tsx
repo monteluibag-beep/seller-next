@@ -1255,7 +1255,9 @@ export default function OffersPage() {
               <thead><tr><th>Ürün</th><th>Adet</th><th>İskonto</th><th>Birim</th><th>Toplam</th></tr></thead>
               <tbody>
                 {viewOffer.items.map((item, i) => {
-                  const unitPrice = item.finalPrice ?? item.listPrice ?? 0;
+                  const exRate = (viewOffer as Offer & {exchangeRate?: number}).exchangeRate ?? 1;
+                  const unitPriceTRY = item.finalPrice ?? item.listPrice ?? 0;
+                  const unitPrice = unitPriceTRY / exRate;
                   const discount = item.discountRate ?? 0;
                   const offerSym = CURRENCY_SYMBOLS[(viewOffer as Offer & {currency?: Currency}).currency ?? 'TRY'] ?? '₺';
                   return (
@@ -1286,20 +1288,28 @@ export default function OffersPage() {
                   <option value={20}>%20 KDV</option>
                 </select>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 4 }}>
-                <span style={{ color: 'var(--text-2)' }}>KDV Hariç</span>
-                <strong>{CURRENCY_SYMBOLS[(viewOffer as Offer & {currency?: Currency}).currency ?? 'TRY'] ?? '₺'}{viewOffer.total.toFixed(2)}</strong>
-              </div>
-              {viewKdv > 0 && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 4 }}>
-                  <span style={{ color: '#6366f1' }}>KDV (%{viewKdv})</span>
-                  <strong style={{ color: '#6366f1' }}>+{CURRENCY_SYMBOLS[(viewOffer as Offer & {currency?: Currency}).currency ?? 'TRY'] ?? '₺'}{(viewOffer.total * viewKdv / 100).toFixed(2)}</strong>
-                </div>
-              )}
-              <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid var(--border)', paddingTop: 8, marginTop: 4 }}>
-                <span style={{ fontWeight: 700 }}>KDV Dahil Toplam</span>
-                <strong style={{ fontSize: 16, color: 'var(--or)' }}>{CURRENCY_SYMBOLS[(viewOffer as Offer & {currency?: Currency}).currency ?? 'TRY'] ?? '₺'}{(viewOffer.total + (viewKdv > 0 ? viewOffer.total * viewKdv / 100 : 0)).toFixed(2)}</strong>
-              </div>
+              {(() => {
+                const vSym = CURRENCY_SYMBOLS[(viewOffer as Offer & {currency?: Currency}).currency ?? 'TRY'] ?? '₺';
+                const vEx = (viewOffer as Offer & {exchangeRate?: number}).exchangeRate ?? 1;
+                const vNet = viewOffer.total / vEx;
+                const vKdvAmt = viewKdv > 0 ? vNet * viewKdv / 100 : 0;
+                return (<>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 4 }}>
+                    <span style={{ color: 'var(--text-2)' }}>KDV Hariç</span>
+                    <strong>{vSym}{vNet.toFixed(2)}</strong>
+                  </div>
+                  {viewKdv > 0 && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 4 }}>
+                      <span style={{ color: '#6366f1' }}>KDV (%{viewKdv})</span>
+                      <strong style={{ color: '#6366f1' }}>+{vSym}{vKdvAmt.toFixed(2)}</strong>
+                    </div>
+                  )}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid var(--border)', paddingTop: 8, marginTop: 4 }}>
+                    <span style={{ fontWeight: 700 }}>KDV Dahil Toplam</span>
+                    <strong style={{ fontSize: 16, color: 'var(--or)' }}>{vSym}{(vNet + vKdvAmt).toFixed(2)}</strong>
+                  </div>
+                </>);
+              })()}
             </div>
             <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
               <button className="btn btn-secondary btn-sm" onClick={() => { setViewId(null); openPdfPreview(viewOffer); }} disabled={pdfLoading === viewOffer.id}>
@@ -1307,13 +1317,15 @@ export default function OffersPage() {
               </button>
               <button className="btn btn-sm" onClick={() => {
                 const sym = CURRENCY_SYMBOLS[(viewOffer as Offer & {currency?: Currency}).currency ?? 'TRY'] ?? '₺';
-                const kdvAmt = viewKdv > 0 ? viewOffer.total * viewKdv / 100 : 0;
-                const gross = viewOffer.total + kdvAmt;
-                const lines = viewOffer.items.map(i => `• ${i.name} - ${i.qty} adet × ${sym}${i.finalPrice.toFixed(2)} = ${sym}${(i.finalPrice * i.qty).toFixed(2)}`).join('\n');
+                const exRate = (viewOffer as Offer & {exchangeRate?: number}).exchangeRate ?? 1;
+                const netInCur = viewOffer.total / exRate;
+                const kdvAmt = viewKdv > 0 ? netInCur * viewKdv / 100 : 0;
+                const gross = netInCur + kdvAmt;
+                const lines = viewOffer.items.map(i => { const fp = i.finalPrice / exRate; return `• ${i.name} - ${i.qty} adet × ${sym}${fp.toFixed(2)} = ${sym}${(fp * i.qty).toFixed(2)}`; }).join('\n');
                 const kdvLine = viewKdv > 0
                   ? `\n🧾 KDV (%${viewKdv}): ${sym}${kdvAmt.toFixed(2)}\n✅ KDV Dahil Toplam: ${sym}${gross.toFixed(2)}`
                   : `\n_(KDV uygulanmamıştır.)_`;
-                const msg = `📋 *Teklif - Fatura Bilgisi*\n\n👤 Müşteri: ${viewOffer.customer}\n📋 Teklif No: ${viewOffer.no}\n📅 Tarih: ${formatDate(viewOffer.date)}\n\n📦 Ürünler:\n${lines}\n\n💰 KDV Hariç Toplam: ${sym}${viewOffer.total.toFixed(2)}${kdvLine}`;
+                const msg = `📋 *Teklif - Fatura Bilgisi*\n\n👤 Müşteri: ${viewOffer.customer}\n📋 Teklif No: ${viewOffer.no}\n📅 Tarih: ${formatDate(viewOffer.date)}\n\n📦 Ürünler:\n${lines}\n\n💰 KDV Hariç Toplam: ${sym}${netInCur.toFixed(2)}${kdvLine}`;
                 window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
               }} style={{ background: '#25D366', color: '#fff', border: 'none' }}>
                 💬 Muhasebe

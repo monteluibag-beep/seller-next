@@ -773,7 +773,15 @@ export default function ProductionOrdersPage() {
                   <div style={{ padding: '12px 14px' }}>
                     {/* KDV hariç satış tutarı — düzenlenebilir */}
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13, marginBottom: 6 }}>
-                      <span style={{ color: 'var(--text-2)' }}>Satış Tutarı (KDV Hariç)</span>
+                      <span style={{ color: 'var(--text-2)' }}>
+                        Satış Tutarı (KDV Hariç)
+                        {(() => {
+                          const o = detailOrder as ProductionOrder & { saleAmountUSD?: number; saleAmountEUR?: number };
+                          if (o.saleAmountUSD) return <span style={{ marginLeft: 6, fontSize: 11, color: 'var(--text-3)' }}>${o.saleAmountUSD.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>;
+                          if (o.saleAmountEUR) return <span style={{ marginLeft: 6, fontSize: 11, color: 'var(--text-3)' }}>€{o.saleAmountEUR.toLocaleString('de-DE', { minimumFractionDigits: 2 })}</span>;
+                          return null;
+                        })()}
+                      </span>
                       <input
                         key={saleNet}
                         type="number"
