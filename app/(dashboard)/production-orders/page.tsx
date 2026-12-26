@@ -708,25 +708,55 @@ export default function ProductionOrdersPage() {
               })}
             </div>
 
-            {/* Tutar özeti */}
+            {/* Ödeme durumu kartı */}
             {(() => {
-              const sale = detailOrder.saleAmount || detailOrder.totalAmount;
-              const rem = sale - detailOrder.paidAmount;
+              const saleGross = detailOrder.saleAmount || detailOrder.totalAmount;
+              const kdv = detailOrder.kdvRate;
+              const saleNet = (kdv && kdv > 0) ? saleGross / (1 + kdv / 100) : null;
+              const kdvAmt = saleNet ? saleGross - saleNet : null;
+              const paid = detailOrder.paidAmount || 0;
+              const rem = saleGross - paid;
+              const paidPct = saleGross > 0 ? Math.min(100, (paid / saleGross) * 100) : 0;
               return (
-                <div style={{ background: 'var(--surface-2)', borderRadius: 10, padding: '12px 14px', marginBottom: 16 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 6 }}>
-                    <span style={{ color: 'var(--text-2)' }}>Toplam Satış Tutarı</span>
-                    <strong>₺{sale.toLocaleString('tr-TR')}</strong>
+                <div style={{ border: '1px solid var(--border)', borderRadius: 12, overflow: 'hidden', marginBottom: 16 }}>
+                  <div style={{ padding: '10px 14px', background: 'var(--surface-2)', fontSize: 11, fontWeight: 700, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: .5 }}>
+                    Ödeme Durumu
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 6 }}>
-                    <span style={{ color: 'var(--text-2)' }}>Ödenen</span>
-                    <strong style={{ color: '#16a34a' }}>₺{detailOrder.paidAmount.toLocaleString('tr-TR')}</strong>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, borderTop: '1px solid var(--border)', paddingTop: 8, marginTop: 2 }}>
-                    <span style={{ fontWeight: 700 }}>Kalan Tutar</span>
-                    <strong style={{ color: rem > 0 ? '#f59e0b' : '#16a34a', fontSize: 16 }}>
-                      {rem > 0 ? `₺${rem.toLocaleString('tr-TR')}` : '✓ Tahsil Edildi'}
-                    </strong>
+                  <div style={{ padding: '12px 14px' }}>
+                    {/* Satır: KDV dahil toplam */}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 6 }}>
+                      <span style={{ color: 'var(--text-2)' }}>Toplam Tutar{kdv !== null && kdv !== undefined ? ` (KDV %${kdv} dahil)` : ''}</span>
+                      <strong>₺{saleGross.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</strong>
+                    </div>
+                    {/* KDV satırları */}
+                    {saleNet !== null && kdvAmt !== null && (
+                      <>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 6, color: '#6366f1' }}>
+                          <span>KDV Tutarı (%{kdv})</span>
+                          <span>₺{kdvAmt.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</span>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 10, color: 'var(--text-3)' }}>
+                          <span>KDV Hariç</span>
+                          <span>₺{saleNet.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</span>
+                        </div>
+                      </>
+                    )}
+                    {/* Progress bar */}
+                    <div style={{ height: 6, background: 'var(--border)', borderRadius: 99, marginBottom: 10, overflow: 'hidden' }}>
+                      <div style={{ height: '100%', width: `${paidPct}%`, background: rem <= 0 ? '#16a34a' : '#f59e0b', borderRadius: 99, transition: 'width .4s' }} />
+                    </div>
+                    {/* Ödenen */}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 6 }}>
+                      <span style={{ color: 'var(--text-2)' }}>Alınan Ödeme</span>
+                      <strong style={{ color: '#16a34a' }}>₺{paid.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}</strong>
+                    </div>
+                    {/* Kalan */}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, borderTop: '1px solid var(--border)', paddingTop: 8, marginTop: 2 }}>
+                      <span style={{ fontWeight: 700 }}>Kalan Tahsilat</span>
+                      <strong style={{ color: rem > 0 ? '#f59e0b' : '#16a34a', fontSize: 16 }}>
+                        {rem > 0 ? `₺${rem.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}` : '✓ Tahsil Edildi'}
+                      </strong>
+                    </div>
                   </div>
                 </div>
               );
