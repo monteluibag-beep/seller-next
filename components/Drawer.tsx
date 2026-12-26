@@ -7,7 +7,7 @@ import { auth } from '@/lib/firebase';
 import {
   IconX, IconLayoutDashboard, IconPackage, IconStack2,
   IconReceipt, IconFileText, IconTag, IconUsers,
-  IconSettings, IconLogout, IconClipboardList, IconBuildingFactory2, IconBook2
+  IconSettings, IconLogout, IconClipboardList, IconBuildingFactory2, IconBook2, IconTruckDelivery
 } from '@tabler/icons-react';
 
 const ALL_NAV = [
@@ -17,6 +17,7 @@ const ALL_NAV = [
   { href: '/sales', label: 'Satışlar', icon: IconReceipt, roles: ['admin', 'sales', 'mudur'] },
   { href: '/offers', label: 'Teklifler', icon: IconFileText, roles: ['admin', 'sales', 'mudur'] },
   { href: '/catalog', label: 'Katalog', icon: IconBook2, roles: ['admin', 'sales', 'mudur'] },
+  { href: '/production-orders', label: 'Üretim Siparişi', icon: IconTruckDelivery, roles: ['admin', 'mudur', 'sales', 'atolye'] },
   { href: '/fason', label: 'Fason Takip', icon: IconClipboardList, roles: ['admin', 'mudur', 'atolye', 'sales'] },
   { href: '/atolye', label: 'Atölyeler', icon: IconBuildingFactory2, roles: ['admin', 'mudur'] },
   { href: '/categories', label: 'Kategoriler', icon: IconTag, roles: ['admin'] },

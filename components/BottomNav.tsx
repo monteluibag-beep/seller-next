@@ -14,7 +14,7 @@ const ALL_ITEMS = [
   { href: '/products', label: 'Ürünler', icon: IconPackage, roles: ['admin', 'sales', 'mudur'] },
   { href: '/offers', label: 'Teklifler', icon: IconFileText, roles: ['admin', 'sales', 'mudur'] },
   { href: '/sales', label: 'Satışlar', icon: IconReceipt, roles: ['admin', 'sales', 'mudur'] },
-  { href: '/production-orders', label: 'Üretim', icon: IconTruckDelivery, roles: ['admin', 'mudur', 'sales', 'atolye'] },
+  { href: '/production-orders', label: 'Üretim', icon: IconTruckDelivery, roles: ['atolye'] },
   { href: '/fason', label: 'Fason', icon: IconClipboardList, roles: ['atolye'] },
 ];
 
