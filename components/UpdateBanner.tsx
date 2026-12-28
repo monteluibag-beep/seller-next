@@ -20,9 +20,15 @@ export default function UpdateBanner() {
   useEffect(() => {
     check();
     const t = setInterval(check, POLL_MS);
+    const onVisibility = () => { if (document.visibilityState === 'visible') check(); };
     const onFocus = () => check();
-    document.addEventListener('visibilitychange', onFocus);
-    return () => { clearInterval(t); document.removeEventListener('visibilitychange', onFocus); };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('focus', onFocus);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('focus', onFocus);
+    };
   }, []);
 
   if (!show) return null;
