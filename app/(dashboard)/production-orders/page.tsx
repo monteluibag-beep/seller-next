@@ -79,6 +79,7 @@ export default function ProductionOrdersPage() {
   // Form state
   const [customer, setCustomer] = useState('');
   const [firmName, setFirmName] = useState('');
+  const [taxNo, setTaxNo] = useState('');
   const [note, setNote] = useState('');
   const [paidAmount, setPaidAmount] = useState('');
   const [saleAmount, setSaleAmount] = useState('');
@@ -118,7 +119,7 @@ export default function ProductionOrdersPage() {
   }, [role]);
 
   function resetForm() {
-    setCustomer(''); setFirmName(''); setNote(''); setPaidAmount(''); setSaleAmount(''); setOrderShipping(''); setOrderSaticiId(''); setItems([]); setProductSearch(''); setKdvRate(null);
+    setCustomer(''); setFirmName(''); setTaxNo(''); setNote(''); setPaidAmount(''); setSaleAmount(''); setOrderShipping(''); setOrderSaticiId(''); setItems([]); setProductSearch(''); setKdvRate(null);
   }
 
   const prepRate = settings?.prepaymentRate ?? 30;
@@ -175,6 +176,7 @@ export default function ProductionOrdersPage() {
         orderNo: genOrderNo(),
         customer: customer.trim(),
         firmName: firmName.trim() || null,
+        taxNo: taxNo.trim() || null,
         items: orderItems,
         totalAmount: items.reduce((s, i) => s + i.printCost, 0),
         saleAmount: saleAmountNum || null,
@@ -487,6 +489,10 @@ export default function ProductionOrdersPage() {
                 <input className="form-input" value={firmName} onChange={e => setFirmName(e.target.value)} placeholder="Opsiyonel" />
               </div>
             </div>
+            <div className="form-group" style={{ marginBottom: 12 }}>
+              <label className="form-label">Vergi No / TC</label>
+              <input className="form-input" value={taxNo} onChange={e => setTaxNo(e.target.value)} placeholder="Opsiyonel" inputMode="numeric" />
+            </div>
 
             {/* Ürün ara & ekle — ÜSTTE */}
             <div className="form-group" style={{ marginBottom: 8, position: 'relative' }}>
@@ -656,6 +662,9 @@ export default function ProductionOrdersPage() {
                 <div style={{ fontWeight: 800, fontSize: 15 }}>{detailOrder.customer}</div>
                 {detailOrder.firmName && (
                   <div style={{ fontSize: 12, color: 'var(--text-2)' }}>{detailOrder.firmName}</div>
+                )}
+                {(detailOrder as ProductionOrder & { taxNo?: string }).taxNo && (
+                  <div style={{ fontSize: 11, color: 'var(--text-3)' }}>VKN/TC: {(detailOrder as ProductionOrder & { taxNo?: string }).taxNo}</div>
                 )}
                 <div style={{ fontSize: 11, color: 'var(--text-3)', fontFamily: 'monospace' }}>{detailOrder.orderNo}</div>
               </div>
@@ -894,7 +903,8 @@ export default function ProductionOrdersPage() {
                   const kdvLine = kdvAmtWa > 0
                     ? `\n🧾 KDV (%${kdvWa}): ₺${kdvAmtWa.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}\n✅ KDV Dahil Toplam: ₺${saleGrossWa.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}`
                     : `\n_(KDV uygulanmamıştır.)_`;
-                  const msg = `🏭 *Üretim Siparişi - Fatura Bilgisi*\n\n👤 Müşteri: ${detailOrder.customer}${detailOrder.firmName ? `\n🏢 Firma: ${detailOrder.firmName}` : ''}\n📋 Sipariş No: ${detailOrder.orderNo}\n\n📦 Ürünler:\n${itemsWa}\n\n💰 KDV Hariç Tutar: ₺${saleNetWa.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}${kdvLine}`;
+                  const taxNoWa = (detailOrder as ProductionOrder & { taxNo?: string }).taxNo;
+                  const msg = `🏭 *Üretim Siparişi - Fatura Bilgisi*\n\n👤 Müşteri: ${detailOrder.customer}${detailOrder.firmName ? `\n🏢 Firma: ${detailOrder.firmName}` : ''}${taxNoWa ? `\n🔢 VKN/TC: ${taxNoWa}` : ''}\n📋 Sipariş No: ${detailOrder.orderNo}\n\n📦 Ürünler:\n${itemsWa}\n\n💰 KDV Hariç Tutar: ₺${saleNetWa.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}${kdvLine}`;
                   return (
                     <button onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank')} style={{ background: '#25D366', border: 'none', borderRadius: 8, padding: '7px 14px', cursor: 'pointer', color: '#fff', fontWeight: 600, fontSize: 13 }}>
                       💬 Muhasebe

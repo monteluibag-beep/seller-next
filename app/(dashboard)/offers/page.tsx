@@ -43,6 +43,7 @@ export default function OffersPage() {
 
   // form state
   const [customer, setCustomer] = useState('');
+  const [taxNo, setTaxNo] = useState('');
   const [note, setNote] = useState('');
   const [currency, setCurrency] = useState<Currency>('TRY');
   const prevCurrencyRef = useRef<Currency>('TRY');
@@ -223,6 +224,7 @@ export default function OffersPage() {
     }));
     setEditingOffer(offer);
     setCustomer(offer.customer);
+    setTaxNo((offer as Offer & { taxNo?: string }).taxNo || '');
     setNote(offer.note || '');
     setCurrency(offerCurrency);
     prevCurrencyRef.current = offerCurrency;
@@ -251,7 +253,7 @@ export default function OffersPage() {
 
       if (editingOffer) {
         await updateDoc(doc(db, 'offers', editingOffer.id!), {
-          customer, note,
+          customer, taxNo: taxNo.trim() || null, note,
           items: itemsToSave,
           total: totalTRY,
           totalUSD, totalEUR,
@@ -264,7 +266,7 @@ export default function OffersPage() {
       } else {
         const no = `TKL-${Date.now().toString().slice(-6)}`;
         await addDoc(collection(db, 'offers'), {
-          no, customer, note,
+          no, customer, taxNo: taxNo.trim() || null, note,
           by: user?.displayName || user?.email?.split('@')[0] || 'admin',
           items: itemsToSave,
           total: totalTRY,
@@ -287,7 +289,7 @@ export default function OffersPage() {
   }
 
   function resetForm() {
-    setCustomer(''); setNote(''); setItems([]);
+    setCustomer(''); setTaxNo(''); setNote(''); setItems([]);
     setDiscountEnabled(false); setProductSearch('');
     setCurrency('TRY');
     prevCurrencyRef.current = 'TRY';
@@ -741,6 +743,10 @@ export default function OffersPage() {
               <div className="form-group" style={{ marginBottom: 0 }}>
                 <label className="form-label">Müşteri Adı *</label>
                 <input className="form-input" value={customer} onChange={e => setCustomer(e.target.value)} placeholder="Müşteri adı" />
+              </div>
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label className="form-label">Vergi No / TC</label>
+                <input className="form-input" value={taxNo} onChange={e => setTaxNo(e.target.value)} placeholder="Opsiyonel" inputMode="numeric" />
               </div>
               <div className="form-group" style={{ marginBottom: 0 }}>
                 <label className="form-label">Not / Koşul</label>
@@ -1247,7 +1253,9 @@ export default function OffersPage() {
               <button onClick={() => setViewId(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-3)' }}><IconX size={20} /></button>
             </div>
             <div style={{ fontSize: 13, color: 'var(--text-2)', marginBottom: 12 }}>
-              <strong>Müşteri:</strong> {viewOffer.customer} &nbsp;|&nbsp;
+              <strong>Müşteri:</strong> {viewOffer.customer}
+              {(viewOffer as Offer & { taxNo?: string }).taxNo && <span> &nbsp;· VKN/TC: {(viewOffer as Offer & { taxNo?: string }).taxNo}</span>}
+              &nbsp;|&nbsp;
               <strong>Tarih:</strong> {formatDate(viewOffer.date)} &nbsp;|&nbsp;
               <strong>Hazırlayan:</strong> {viewOffer.by}
             </div>
