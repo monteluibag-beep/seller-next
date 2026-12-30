@@ -873,9 +873,11 @@ function ProductsPageInner() {
               <IconRefresh size={16} /> <span className="btn-label">Kodu Düzelt</span>
             </button>
           )}
-          <button className="btn btn-secondary" onClick={applyRecommendedPrices} title="Tüm ürünlere tavsiye fiyat uygula" style={{ color: '#34d399', borderColor: 'rgba(52,211,153,.3)' }}>
-            <IconRefresh size={16} /> <span className="btn-label">Tavsiye Fiyat Uygula</span>
-          </button>
+          {role === 'admin' && (
+            <button className="btn btn-secondary" onClick={applyRecommendedPrices} title="Tüm ürünlere tavsiye fiyat uygula" style={{ color: '#34d399', borderColor: 'rgba(52,211,153,.3)' }}>
+              <IconRefresh size={16} /> <span className="btn-label">Tavsiye Fiyat Uygula</span>
+            </button>
+          )}
           <div style={{ position: 'relative' }}>
             {addMenuOpen && <div onClick={() => setAddMenuOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 99 }} />}
             <button className="btn btn-primary" onClick={() => setAddMenuOpen(v => !v)}>
