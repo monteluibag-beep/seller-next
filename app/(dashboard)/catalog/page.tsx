@@ -43,13 +43,18 @@ function generateCatalogHtml(
   discountQty: number,
   rates: { USD: number; EUR: number },
   photoCache: Record<string, string> = {},
+  ozelQty: number = 200,
 ): string {
   const currSymbol = currency === 'TRY' ? '₺' : currency === 'USD' ? '$' : '€';
   const rate = currency === 'TRY' ? 1 : rates[currency];
   const discRate = getDiscount(discountQty);
+  const ozelMargin = ozelQty >= 500 ? 1.10 : ozelQty >= 200 ? 1.20 : 1.25;
 
   function getBasePrice(p: Product): number {
-    if (priceMode === 'cost') return p.cost || 0;
+    if (priceMode === 'cost') {
+      const costTRY = (p.costUsd && p.costUsd > 0) ? p.costUsd * rates.USD : (p.cost || 0);
+      return costTRY * ozelMargin;
+    }
     return p.list || 0;
   }
 
@@ -75,7 +80,7 @@ function generateCatalogHtml(
       `;
     }
     if (priceMode === 'cost') {
-      return `<div style="font-size:11px;font-weight:800;color:#7c3aed;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${currSymbol}${eff.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} <span style="font-size:9px;color:#9ca3af;">(Maliyet)</span></div>`;
+      return `<div style="font-size:11px;font-weight:800;color:#7c3aed;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${currSymbol}${eff.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} <span style="font-size:9px;color:#9ca3af;">(×${ozelMargin.toFixed(2).replace('.', ',')})</span></div>`;
     }
     return `<div style="font-size:11px;font-weight:800;color:#E85D04;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${currSymbol}${eff.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>`;
   }
@@ -258,6 +263,7 @@ export default function CatalogPage() {
   const [currency, setCurrency] = useState<Currency>('TRY');
   const [priceMode, setPriceMode] = useState<PriceMode>('list');
   const [discountQty, setDiscountQty] = useState<number>(100);
+  const [ozelQty, setOzelQty] = useState<number>(200);
   const { rates } = useRates();
 
   useEffect(() => {
@@ -377,7 +383,7 @@ export default function CatalogPage() {
         } catch {}
       }));
 
-      const html = generateCatalogHtml(orderedCats, filteredByCat, firm, showPrice, showCode, currency, priceMode, discountQty, rates, photoCache);
+      const html = generateCatalogHtml(orderedCats, filteredByCat, firm, showPrice, showCode, currency, priceMode, discountQty, rates, photoCache, ozelQty);
       const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const w = window.open(url, '_blank', 'width=1000,height=800');
@@ -585,6 +591,30 @@ export default function CatalogPage() {
                             <div style={{ fontSize: 10, color: 'var(--text-3)', marginTop: 2, fontWeight: 400 }}>Maliyet fiyatı gösterilir</div>
                           </button>
                         )}
+                        {/* Özel fiyat adet girişi */}
+                        {role === 'admin' && priceMode === 'cost' && (
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                            <div style={{ fontSize: 11, color: 'var(--text-3)' }}>Özel fiyat adedi</div>
+                            <div style={{ display: 'flex', gap: 4 }}>
+                              {[100, 200, 500].map(n => {
+                                const margin = n >= 500 ? 1.10 : n >= 200 ? 1.20 : 1.25;
+                                const active = ozelQty === n;
+                                return (
+                                  <button key={n} onClick={() => setOzelQty(n)} style={{
+                                    flex: 1, padding: '5px 4px', borderRadius: 6, fontSize: 11, fontWeight: 600,
+                                    border: active ? '2px solid #7c3aed' : '1px solid var(--border)',
+                                    background: active ? 'rgba(124,58,237,.12)' : 'var(--surface-2)',
+                                    color: active ? '#7c3aed' : 'var(--text-2)',
+                                    cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1,
+                                  }}>
+                                    <span>{n} ad.</span>
+                                    <span style={{ fontSize: 9, fontWeight: 600, color: active ? '#7c3aed' : 'var(--text-3)' }}>×{margin.toFixed(2).replace('.', ',')}</span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
                       </div>
                     </div>
 
@@ -632,7 +662,7 @@ export default function CatalogPage() {
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
                   <span style={{ color: 'var(--text-3)' }}>Fiyat türü</span>
                   <span style={{ fontWeight: 700, color: priceMode === 'discountQty' ? '#16a34a' : priceMode === 'cost' ? '#7c3aed' : 'var(--text-1)' }}>
-                    {priceMode === 'list' ? 'Liste' : priceMode === 'discountQty' ? `${discountQty} ad. -%${activeDiscRate}` : 'Özel'}
+                    {priceMode === 'list' ? 'Liste' : priceMode === 'discountQty' ? `${discountQty} ad. -%${activeDiscRate}` : `Özel ${ozelQty} ad. ×${(ozelQty >= 500 ? 1.10 : ozelQty >= 200 ? 1.20 : 1.25).toFixed(2).replace('.', ',')}`}
                   </span>
                 </div>
                 {selectedCats.size > 0 && (
