@@ -596,6 +596,7 @@ function ProductsPageInner() {
 
   function startInline(e: React.MouseEvent, p: Product, field: IE['field']) {
     e.stopPropagation();
+    if (field === 'list' && role !== 'admin') return;
     const cur = field === 'stock' ? String(p.stock ?? 0)
                : field === 'list' ? String(p.list ?? 0)
                : String(p.costUsd ?? 0);
@@ -1011,7 +1012,7 @@ function ProductsPageInner() {
                       {/* Liste + Toptan */}
                       <InlineCell pid={p.id!} field="list" ie={inlineEdit} onStart={e => startInline(e, p, 'list')} onSave={saveInline} onCancel={() => setInlineEdit(null)} onChange={setInlineEdit} fw>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-                          <span title="Tıkla ve düzenle" style={{ borderBottom: '1px dashed var(--border-2)', cursor: 'text' }}>₺{(p.list ?? 0).toLocaleString('tr-TR')}</span>
+                          <span title={role === 'admin' ? 'Tıkla ve düzenle' : undefined} style={{ borderBottom: role === 'admin' ? '1px dashed var(--border-2)' : 'none', cursor: role === 'admin' ? 'text' : 'default' }}>₺{(p.list ?? 0).toLocaleString('tr-TR')}</span>
                           {(() => { const w = wholesaleAt100(p.list); return w ? <span style={{ fontSize: 10, color: '#34d399', fontWeight: 600 }}>₺{Math.round(w).toLocaleString('tr-TR')} toptan</span> : null; })()}
                         </div>
                       </InlineCell>
@@ -1338,7 +1339,7 @@ function ProductsPageInner() {
                 <div className="form-group">
                   <label className="form-label" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <span>Liste Fiyatı (₺)</span>
-                    {((form.costUsd ?? 0) > 0 || form.cost > 0) && (
+                    {role === 'admin' && ((form.costUsd ?? 0) > 0 || form.cost > 0) && (
                       <button
                         type="button"
                         onClick={() => {
@@ -1357,10 +1358,12 @@ function ProductsPageInner() {
                     className="form-input" inputMode="decimal"
                     value={form.list || ''} onFocus={selectAll}
                     placeholder="0"
-                    onChange={e => { setListManual(true); set('list', parseFloat(e.target.value.replace(',', '.')) || 0); }}
+                    readOnly={role !== 'admin'}
+                    onChange={role === 'admin' ? (e => { setListManual(true); set('list', parseFloat(e.target.value.replace(',', '.')) || 0); }) : undefined}
                     style={{
                       borderColor: !listManual && ((form.costUsd ?? 0) > 0 || form.cost > 0) ? 'rgba(232,93,4,.4)' : undefined,
-                      background: !listManual && ((form.costUsd ?? 0) > 0 || form.cost > 0) ? 'rgba(232,93,4,.04)' : undefined,
+                      background: role !== 'admin' ? 'var(--surface-2)' : (!listManual && ((form.costUsd ?? 0) > 0 || form.cost > 0) ? 'rgba(232,93,4,.04)' : undefined),
+                      cursor: role !== 'admin' ? 'not-allowed' : undefined,
                     }}
                   />
                   {(() => {
