@@ -556,6 +556,13 @@ function ProductsPageInner() {
       return;
     }
     setBarcodeError('');
+    // Stok kodu duplicate kontrolü
+    if (form.code) {
+      const codeDup = products.find(p => p.code === form.code && p.id !== editing?.id);
+      if (codeDup) {
+        if (!confirm(`"${form.code}" stok kodu zaten "${codeDup.name}" ürününde kullanılıyor. Yine de kaydet?`)) return;
+      }
+    }
     setSaving(true);
     try {
       // Varyant varsa stok = varyant stoklarının toplamı
@@ -676,6 +683,28 @@ function ProductsPageInner() {
     for (const u of updates) batch.update(docFn(db, 'products', u.id), { code: u.newCode });
     await batch.commit();
     showToast(`${updates.length} stok kodu düzeltildi.`);
+    await load();
+  }
+
+  async function applyRecommendedPrices() {
+    if (!confirm('Tüm ürünlerin liste fiyatı tavsiye edilen fiyat formülüyle güncellenecek. Devam?')) return;
+    const { writeBatch: wbFn, doc: docFn, getDocs: gd, collection: col } = await import('firebase/firestore');
+    const snap = await gd(col(db, 'products'));
+    const batch = wbFn(db);
+    let count = 0;
+    for (const d of snap.docs) {
+      const p = d.data();
+      const costUsd = p.costUsd || 0;
+      const costTRY = p.cost || 0;
+      const baseCost = costUsd > 0 ? costUsd * usdRate : costTRY;
+      const newList = recommendedList(baseCost);
+      if (newList > 0) {
+        batch.update(docFn(db, 'products', d.id), { list: newList });
+        count++;
+      }
+    }
+    await batch.commit();
+    showToast(`${count} ürünün liste fiyatı güncellendi.`);
     await load();
   }
 
@@ -844,6 +873,9 @@ function ProductsPageInner() {
               <IconRefresh size={16} /> <span className="btn-label">Kodu Düzelt</span>
             </button>
           )}
+          <button className="btn btn-secondary" onClick={applyRecommendedPrices} title="Tüm ürünlere tavsiye fiyat uygula" style={{ color: '#34d399', borderColor: 'rgba(52,211,153,.3)' }}>
+            <IconRefresh size={16} /> <span className="btn-label">Tavsiye Fiyat Uygula</span>
+          </button>
           <div style={{ position: 'relative' }}>
             {addMenuOpen && <div onClick={() => setAddMenuOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 99 }} />}
             <button className="btn btn-primary" onClick={() => setAddMenuOpen(v => !v)}>
